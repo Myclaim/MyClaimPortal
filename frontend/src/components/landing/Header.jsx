@@ -31,7 +31,7 @@ export default function Header({ onOpenLogin }) {
     <header className={`sticky top-0 z-40 transition-transform duration-500 ease-in-out ${scrolled ? '-translate-y-full' : 'translate-y-0'}`}>
       
       {/* Tier 1: Top Bar (Logo, For Partners / Associates, Login & Sign Up) */}
-      <div className="bg-white">
+      <div className="bg-[#F7F7F7] border-b border-slate-200/80">
         <div className="max-w-screen-2xl mx-auto px-6 sm:px-8 lg:px-12 min-h-[72px] sm:min-h-[82px] py-1.5 flex items-center justify-between">
           
           {/* Left: Logo & For Partners Link */}
@@ -74,7 +74,7 @@ export default function Header({ onOpenLogin }) {
               <>
                 <button
                   onClick={() => navigate('/login')}
-                  className="btn-shine-effect text-sm font-semibold text-slate-700 hover:text-[#2FBF71] hover:bg-slate-50 rounded-full px-4 py-2 transition-all cursor-pointer"
+                  className="btn-shine-effect text-sm font-semibold text-slate-700 hover:text-[#2FBF71] bg-white hover:bg-slate-50 rounded-full px-6 py-2 transition-all cursor-pointer"
                 >
                   Login
                 </button>
@@ -103,7 +103,7 @@ export default function Header({ onOpenLogin }) {
       </div>
 
       {/* Tier 2: Sub-Header Navigation (Exact items requested: Approach of what we do, Our claim process, Who we collab with, Client testimonials, FAQs for clients & partners) */}
-      <div className="hidden lg:block bg-white">
+      <div className="hidden lg:block bg-[#F7F7F7]">
         <div className="max-w-screen-2xl mx-auto px-6 sm:px-8 lg:px-12 h-11 flex items-center justify-between text-sm font-semibold">
           
           <div className="flex items-center gap-8">

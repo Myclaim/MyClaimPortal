@@ -4,45 +4,110 @@ const processFeatures = [
   {
     title: 'Digital ecosystem',
     desc: 'Keep asset discovery, documents, and claim progress together in one connected workspace.',
-    panelTitle: 'One connected workspace',
-    panelDesc: 'A clear view of the key parts of your recovery journey.',
-    rows: ['Asset discovery', 'Document checklist', 'Claim progress'],
+    cards: [
+      { title: 'Physical shares recovery', desc: 'Convert lost share certificates to demat', status: 'Active' },
+      { title: 'Unclaimed dividends', desc: 'Claim dividends older than 7 years', status: 'Pending' },
+      { title: 'IEPF claim', desc: 'Recover shares transferred to IEPF', status: 'In Progress' },
+    ],
+    progress: { title: 'Claim Progress', sub: 'Documents verified' },
   },
   {
     title: 'Fast-track onboarding',
     desc: 'Get started with a guided intake and a clear checklist of the information your case needs.',
-    panelTitle: 'Guided onboarding',
-    panelDesc: 'Start with the essentials and see what information is needed next.',
-    rows: ['Share basic details', 'Add holder information', 'Review the document checklist'],
+    cards: [
+      { title: 'Basic details', desc: 'Name, PAN and contact information', status: 'Done' },
+      { title: 'Holder information', desc: 'Original shareholder and folio details', status: 'Active' },
+      { title: 'Document checklist', desc: 'Know exactly what to upload next', status: 'Pending' },
+    ],
+    progress: { title: 'Onboarding', sub: 'Profile 2 of 3 complete' },
   },
   {
     title: 'Assets discovery',
     desc: 'Organize searches for shares, dividends, deposits, and other potentially unclaimed assets.',
-    panelTitle: 'Asset discovery',
-    panelDesc: 'Review the asset types and records that may be relevant to your search.',
-    rows: ['Shares and folios', 'Unpaid dividends', 'Deposits and other assets'],
+    cards: [
+      { title: 'Shares and folios', desc: 'Search folios across listed companies', status: 'Found' },
+      { title: 'Unpaid dividends', desc: 'Dividends unpaid for 7+ years', status: 'Pending' },
+      { title: 'Deposits and other assets', desc: 'Matured deposits and more', status: 'Searching' },
+    ],
+    progress: { title: 'Asset Search', sub: '3 records found' },
   },
   {
     title: 'Unclaimed wealth recovery',
     desc: 'Understand the steps, records, and follow-ups involved in pursuing an eligible recovery claim.',
-    panelTitle: 'Recovery journey',
-    panelDesc: 'Follow each stage with clear next steps and document guidance.',
-    rows: ['Case review', 'Application preparation', 'Institution follow-up'],
+    cards: [
+      { title: 'Case review', desc: 'Eligibility and records checked', status: 'Done' },
+      { title: 'Application preparation', desc: 'Forms and IEPF-5 filing support', status: 'Active' },
+      { title: 'Institution follow-up', desc: 'Company and RTA follow-ups', status: 'Pending' },
+    ],
+    progress: { title: 'Claim Progress', sub: 'Application filed' },
   },
   {
     title: 'Digital family tree',
     desc: 'Organize family relationships and supporting records for claims involving legal heirs.',
-    panelTitle: 'Family and heir records',
-    panelDesc: 'Keep holder and family information organized for succession-related cases.',
-    rows: ['Original holder details', 'Family relationships', 'Supporting documents'],
+    cards: [
+      { title: 'Original holder details', desc: 'Details of the original shareholder', status: 'Done' },
+      { title: 'Family relationships', desc: 'Map legal heirs and nominees', status: 'Active' },
+      { title: 'Supporting documents', desc: 'Succession and heirship proofs', status: 'Pending' },
+    ],
+    progress: { title: 'Family Tree', sub: 'Legal heirs mapped' },
   },
   {
     title: 'Customer support & legal services',
     desc: 'Get coordinated customer support and guidance on legal paperwork relevant to your case.',
-    panelTitle: 'Support when you need it',
-    panelDesc: 'Find the right help for process questions and legal documentation.',
-    rows: ['Dedicated case coordination', 'Legal document guidance', 'Status and follow-up support'],
+    cards: [
+      { title: 'Case coordination', desc: 'One dedicated point of contact', status: 'Active' },
+      { title: 'Legal documents', desc: 'Affidavits, indemnities and more', status: 'In Progress' },
+      { title: 'Status updates', desc: 'Regular follow-up on your case', status: 'Pending' },
+    ],
+    progress: { title: 'Expert Support', sub: 'Case coordinator assigned' },
   },
+];
+
+const statusStyles = {
+  Active: 'bg-emerald-50 text-emerald-600',
+  'In Progress': 'bg-emerald-50 text-emerald-600',
+  Done: 'bg-emerald-50 text-emerald-600',
+  Found: 'bg-emerald-50 text-emerald-600',
+  Pending: 'bg-violet-50 text-violet-600',
+  Searching: 'bg-blue-50 text-blue-600',
+};
+
+const cardIcons = [
+  {
+    wrap: 'bg-emerald-50 text-emerald-500',
+    svg: <><path d="M3 20h18" /><path d="M6 16v-3M10 16v-5M14 16v-4M18 16V8" /><path d="m4 11 5-4 4 3 7-6" /><path d="M16 4h4v4" /></>,
+  },
+  {
+    wrap: 'bg-violet-50 text-violet-500',
+    svg: <><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12" /><path d="M12 8S10.5 4 8.5 4 6 6.5 8 8M12 8s1.5-4 3.5-4S18 6.5 16 8" /></>,
+  },
+  {
+    wrap: 'bg-blue-50 text-blue-500',
+    svg: <><path d="M3 10 12 4l9 6" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" /><path d="M3 21h18" /></>,
+  },
+];
+
+const PhoneClaimCard = ({ card, index }) => (
+  <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-white px-3 py-3 shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${cardIcons[index].wrap}`}>
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{cardIcons[index].svg}</svg>
+    </span>
+    <div className="min-w-0 flex-1">
+      <div className="text-[13px] font-semibold leading-snug text-slate-900">{card.title}</div>
+      <div className="mt-0.5 text-[11px] leading-snug text-slate-500">{card.desc}</div>
+    </div>
+    <div className="flex shrink-0 items-center gap-1 self-center">
+      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusStyles[card.status]}`}>{card.status}</span>
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+    </div>
+  </div>
+);
+
+const navItems = [
+  { label: 'Home', svg: <path d="M4 11 12 4l8 7v9h-5v-5h-6v5H4z" /> },
+  { label: 'Track', svg: <><circle cx="12" cy="12" r="8" /><path d="m8 13 3-3 2 2 3-3" /></> },
+  { label: 'Support', svg: <><path d="M4 5h16v11H9l-5 4z" /><path d="M9 10h6" /></> },
+  { label: 'Profile', svg: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></> },
 ];
 
 const collabPartners = [
@@ -152,57 +217,83 @@ export default function Process() {
             </div>
 
             <div className="relative mx-auto w-full max-w-xl py-6 sm:py-10">
-              <div className="absolute inset-8 rounded-full bg-emerald-100/70 blur-3xl" />
-              <div className="relative mx-auto max-w-[390px] rounded-[30px] border border-slate-200 bg-white p-3 shadow-[0_24px_70px_rgba(15,23,42,0.12)] sm:p-4">
-                <div className="overflow-hidden rounded-[22px] bg-[#F8FAF9]">
-                  <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-[#2FBF71]">
-                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg>
+              {/* Soft green background blobs */}
+              <div className="pointer-events-none absolute right-0 top-4 h-[78%] w-[82%] rounded-full bg-emerald-50" />
+              <div className="pointer-events-none absolute bottom-6 left-0 h-56 w-56 rounded-full bg-emerald-50" />
+
+              <div className="relative mx-auto w-[300px] sm:w-[330px]">
+                {/* Phone frame */}
+                <div className="rounded-[48px] border border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 p-2 shadow-[0_30px_70px_rgba(15,23,42,0.14)]">
+                  <div className="overflow-hidden rounded-[40px] border border-slate-200/80 bg-white">
+                    {/* Status bar */}
+                    <div className="flex items-center justify-between px-7 pb-2 pt-4 text-slate-900">
+                      <span className="text-[13px] font-semibold">9:41</span>
+                      <span className="flex items-center gap-1.5">
+                        <svg viewBox="0 0 18 12" className="h-3 w-4" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="0.5" /><rect x="5" y="5.5" width="3" height="6.5" rx="0.5" /><rect x="10" y="3" width="3" height="9" rx="0.5" /><rect x="15" y="0" width="3" height="12" rx="0.5" /></svg>
+                        <svg viewBox="0 0 16 12" className="h-3 w-4" fill="currentColor"><path d="M8 2.5c2.3 0 4.4.9 6 2.4l1.3-1.4A10.5 10.5 0 0 0 8 .5 10.5 10.5 0 0 0 .7 3.5L2 4.9a8.5 8.5 0 0 1 6-2.4Zm0 4c1.2 0 2.3.5 3.2 1.3l1.4-1.4A6.5 6.5 0 0 0 8 4.5a6.5 6.5 0 0 0-4.6 1.9l1.4 1.4A4.5 4.5 0 0 1 8 6.5Zm0 3L6.4 11 8 12.5 9.6 11Z" /></svg>
+                        <span className="relative flex h-3 w-6 items-center rounded-[4px] border border-slate-900 p-[1.5px]"><span className="h-full w-full rounded-[2px] bg-slate-900" /></span>
                       </span>
-                      <div>
-                        <div className="text-sm font-bold text-slate-900">MyClaim India</div>
-                        <div className="text-xs text-slate-400">Your recovery workspace</div>
-                      </div>
-                    </div>
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#2FBF71] ring-4 ring-emerald-100" />
-                  </div>
-
-                  <div key={activeFeatureIndex} className="feature-panel-enter p-4 sm:p-5">
-                    <div className="rounded-2xl bg-gradient-to-br from-emerald-600 to-[#2FBF71] p-5 text-white shadow-lg shadow-emerald-700/15">
-                      <div className="text-xs font-semibold text-white/75">YOUR CLAIM JOURNEY</div>
-                      <div className="mt-2 text-xl font-bold">{activeFeature.panelTitle}</div>
-                      <div className="mt-1 text-sm leading-relaxed text-white/85">{activeFeature.panelDesc}</div>
-                      <div className="mt-5 flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-white" />
-                        <span className="text-xs font-semibold text-white/90">Guidance at every step</span>
-                      </div>
                     </div>
 
-                    <div className="mt-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
-                      <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm font-bold text-slate-800">What we help you manage</span>
-                        <span className="text-xs font-bold text-[#2FBF71]">0{activeFeatureIndex + 1}/06</span>
-                      </div>
-                      <div className="space-y-2.5">
-                        {activeFeature.rows.map((row, index) => (
-                          <div key={row} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-[#2FBF71]">
-                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-                            </span>
-                            <span className="flex-1 text-sm font-medium text-slate-700">{row}</span>
-                            <span className="text-xs text-slate-300">›</span>
+                    <div key={activeFeatureIndex} className="feature-panel-enter px-4 pb-3">
+                      {/* App header */}
+                      <div className="flex items-center justify-between py-2">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
+                            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
+                          </span>
+                          <div>
+                            <div className="text-sm font-bold text-slate-900">MyClaim India</div>
+                            <div className="text-xs text-slate-500">Your recovery workspace</div>
                           </div>
+                        </div>
+                        <span className="h-3 w-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+                      </div>
+
+                      <div className="mt-3 text-xl font-bold tracking-tight text-slate-900">Explore Your Claims</div>
+
+                      {/* Tabs */}
+                      <div className="mt-3 grid grid-cols-3 rounded-xl bg-slate-50 text-center text-xs">
+                        {['Shares', 'Dividends', 'IEPF'].map((tab, index) => (
+                          <span key={tab} className={`py-2.5 ${index === 0 ? 'rounded-l-xl border-b-2 border-emerald-500 bg-white font-semibold text-slate-900' : 'text-slate-500'}`}>{tab}</span>
                         ))}
                       </div>
+
+                      {/* Claim cards (gap left for the floating progress card) */}
+                      <div className="mt-3 space-y-2">
+                        <PhoneClaimCard card={activeFeature.cards[0]} index={0} />
+                        <PhoneClaimCard card={activeFeature.cards[1]} index={1} />
+                        <div className="h-[76px]" aria-hidden="true" />
+                        <PhoneClaimCard card={activeFeature.cards[2]} index={2} />
+                      </div>
                     </div>
-                    <div className="mt-4 flex items-center justify-between px-1 text-xs font-semibold text-slate-400">
-                      <span>Private & secure</span><span className="text-[#2FBF71]">MyClaim support</span>
+
+                    {/* Bottom nav */}
+                    <div className="grid grid-cols-4 border-t border-slate-100 px-2 pb-3 pt-2">
+                      {navItems.map((item, index) => (
+                        <span key={item.label} className={`mx-auto flex w-14 flex-col items-center gap-1 pb-1.5 text-[10px] ${index === 0 ? 'border-b-2 border-emerald-500 font-semibold text-emerald-600' : 'text-slate-500'}`}>
+                          <svg viewBox="0 0 24 24" className="h-5 w-5" fill={index === 0 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{item.svg}</svg>
+                          {item.label}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
-              </div>
 
+                {/* Floating progress card, wider than the phone */}
+                <div key={`progress-${activeFeatureIndex}`} className="feature-panel-enter absolute -left-5 -right-5 top-[60%] flex items-center gap-4 rounded-3xl border border-slate-100 bg-white px-4 py-4 shadow-[0_20px_50px_rgba(15,23,42,0.14)] sm:-left-12 sm:-right-12 sm:px-5">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-white">
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>
+                    </span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-lg font-medium text-slate-900">{activeFeature.progress.title}</div>
+                    <div className="text-sm text-slate-500">{activeFeature.progress.sub}</div>
+                  </div>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+                </div>
+              </div>
             </div>
           </div>
         </div>

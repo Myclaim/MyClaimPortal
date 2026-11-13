@@ -44,10 +44,10 @@ export default function Hero() {
     bottomLeft: { left: 'calc(50% - 410px)', top: 'calc(100% - 215px)' },
   }[slot]);
   const mobileCardPosition = (slot) => ({
-    topLeft: { '--mobile-left': '8px', '--mobile-top': '650px' },
-    topRight: { '--mobile-left': 'calc(50% + 4px)', '--mobile-top': '650px' },
-    bottomRight: { '--mobile-left': 'calc(50% + 4px)', '--mobile-top': '740px' },
-    bottomLeft: { '--mobile-left': '8px', '--mobile-top': '740px' },
+    topLeft: { '--mobile-left': '8px', '--mobile-top': '570px' },
+    topRight: { '--mobile-left': 'calc(50% + 4px)', '--mobile-top': '570px' },
+    bottomRight: { '--mobile-left': 'calc(50% + 4px)', '--mobile-top': '660px' },
+    bottomLeft: { '--mobile-left': '8px', '--mobile-top': '660px' },
   }[slot]);
 
   // Smooth whole-word vertical flip transition (Wealthy.in style)
@@ -130,13 +130,7 @@ export default function Hero() {
   };
 
   return (
-    <section id="hero" className="relative min-h-[88vh] flex flex-col justify-between bg-white pt-0 pb-8 overflow-hidden w-full px-0">
-
-      {/* Background glow ambiance with smooth breathing pulse */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-12 right-1/4 w-[550px] h-[550px] bg-emerald-200/35 rounded-full blur-[140px] animate-pulse-glow" />
-        <div className="absolute bottom-10 left-10 w-[450px] h-[450px] bg-amber-100/40 rounded-full blur-[140px] animate-pulse-glow" style={{ animationDelay: '3s' }} />
-      </div>
+    <section id="hero" className="relative min-h-[88vh] flex flex-col justify-between bg-[#F7F7F7] pt-4 lg:pt-10 pb-8 overflow-hidden w-full px-0">
 
       <div className="relative z-10 w-full max-w-screen-2xl mx-auto px-6 sm:px-8 lg:px-12 my-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
 
@@ -170,7 +164,7 @@ export default function Hero() {
           </p>
 
           {/* Dual CTAs with Shine & Elevation Animations */}
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1 -translate-y-16">
             <a
               href="tel:+918511000454"
               className="btn-shine-effect inline-flex items-center justify-center gap-2.5 bg-[#2FBF71] hover:bg-[#26aa62] text-white font-bold text-base rounded-full px-8 py-3.5 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all duration-300 transform hover:-translate-y-1 active:scale-95"
@@ -200,10 +194,10 @@ export default function Hero() {
         </div>
 
         {/* Right Column: Phone mockup centered with floating feature cards */}
-        <div className="lg:col-span-6 xl:col-span-6 flex flex-col justify-center items-center gap-4 relative overflow-visible lg:-translate-x-12 xl:-translate-x-16 lg:-translate-y-8">
+        <div className="lg:col-span-6 xl:col-span-6 flex flex-col justify-center items-center gap-4 relative overflow-visible lg:-translate-x-12 xl:-translate-x-16 lg:-translate-y-7">
 
           {/* Outer wrapper — wide enough for phone + side cards without overlapping */}
-          <div className="relative flex justify-center items-start lg:items-center w-full min-h-[830px] lg:min-h-[720px] overflow-visible">
+          <div className="relative flex justify-center items-start lg:items-center w-full min-h-[750px] lg:min-h-[585px] overflow-visible">
 
             {/* ── Green decorative dots ── */}
             <span className="hidden lg:block absolute w-3.5 h-3.5 rounded-full bg-[#2FBF71] opacity-75" style={{ right: 'calc(50% + 180px)', top: '45px' }} />
@@ -213,27 +207,27 @@ export default function Hero() {
             <span className="hidden lg:block absolute w-3 h-3 rounded-full bg-[#2FBF71] opacity-55" style={{ left: 'calc(50% + 200px)', bottom: '50px' }} />
 
             {/* ── Circular arc decoration behind phone (Centered orbit circle) ── */}
-            <svg className="hidden lg:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] h-[680px] pointer-events-none -z-0" viewBox="0 0 680 680" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="340" cy="340" r="290" stroke="#2FBF71" strokeWidth="1.2" strokeOpacity="0.35" />
+            <svg className="hidden lg:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] pointer-events-none -z-0" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="300" cy="300" r="290" stroke="#2FBF71" strokeWidth="1.2" strokeOpacity="0.35" />
             </svg>
 
             {/* ── Floating card 1: Track Your Claim (top-left, clearly spaced away from phone) ── */}
-            <div data-slot={heroCardSlots.track} className="hero-feature-card flex absolute z-20 bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3.5 border border-slate-100"
-              style={{ ...cardPosition(heroCardSlots.track), ...mobileCardPosition(heroCardSlots.track), width: '185px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
+            <div data-slot={heroCardSlots.track} className="hero-feature-card flex absolute z-20 min-h-[78px] bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3 border border-slate-100"
+              style={{ ...cardPosition(heroCardSlots.track), ...mobileCardPosition(heroCardSlots.track), width: '215px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
               <div className="w-11 h-11 rounded-xl bg-[#2FBF71] flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
                 </svg>
               </div>
               <div className="text-left">
-                <div className="text-[13px] font-extrabold text-slate-800 leading-tight">Track Your IEPF<br/>Claim</div>
+                <div className="text-[13px] font-extrabold text-slate-800 leading-tight">Track Your<br/>IEPF Claim</div>
                 <div className="text-[10.5px] text-slate-400 font-medium mt-0.5">Real-time updates</div>
               </div>
             </div>
 
             {/* ── Floating card 2: Trusted & Compliant (bottom-left, clearly spaced away from phone) ── */}
-            <div data-slot={heroCardSlots.trusted} className="hero-feature-card flex absolute z-20 bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3.5 border border-slate-100"
-              style={{ ...cardPosition(heroCardSlots.trusted), ...mobileCardPosition(heroCardSlots.trusted), width: '195px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
+            <div data-slot={heroCardSlots.trusted} className="hero-feature-card flex absolute z-20 min-h-[78px] bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3 border border-slate-100"
+              style={{ ...cardPosition(heroCardSlots.trusted), ...mobileCardPosition(heroCardSlots.trusted), width: '215px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
               <div className="w-11 h-11 rounded-xl bg-[#6366F1] flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/25">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>
@@ -246,8 +240,8 @@ export default function Hero() {
             </div>
 
             {/* ── Floating card 3: Dematerialise Shares (top-right, clearly spaced away from phone) ── */}
-            <div data-slot={heroCardSlots.demat} className="hero-feature-card flex absolute z-20 bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3.5 border border-slate-100"
-              style={{ ...cardPosition(heroCardSlots.demat), ...mobileCardPosition(heroCardSlots.demat), width: '195px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
+            <div data-slot={heroCardSlots.demat} className="hero-feature-card flex absolute z-20 min-h-[78px] bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3 border border-slate-100"
+              style={{ ...cardPosition(heroCardSlots.demat), ...mobileCardPosition(heroCardSlots.demat), width: '215px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
               <div className="w-11 h-11 rounded-xl bg-[#F59E0B] flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/>
@@ -260,8 +254,8 @@ export default function Hero() {
             </div>
 
             {/* ── Floating card 4: Expert Support (bottom-right, clearly spaced away from phone) ── */}
-            <div data-slot={heroCardSlots.expert} className="hero-feature-card flex absolute z-20 bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3.5 border border-slate-100"
-              style={{ ...cardPosition(heroCardSlots.expert), ...mobileCardPosition(heroCardSlots.expert), width: '185px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
+            <div data-slot={heroCardSlots.expert} className="hero-feature-card flex absolute z-20 min-h-[78px] bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] px-4 py-3.5 items-center gap-3 border border-slate-100"
+              style={{ ...cardPosition(heroCardSlots.expert), ...mobileCardPosition(heroCardSlots.expert), width: '215px', transition: 'left 1.1s ease-in-out, top 1.1s ease-in-out' }}>
               <div className="w-11 h-11 rounded-xl bg-[#3B82F6] flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M11 17l-1.5-1.5a2.5 2.5 0 0 1 0-3.5l3.5-3.5a2.5 2.5 0 0 1 3.5 0L18 10"/>
@@ -272,12 +266,12 @@ export default function Hero() {
               </div>
               <div className="text-left">
                 <div className="text-[13px] font-extrabold text-slate-800 leading-tight">Expert Legal<br/>Support</div>
-                <div className="text-[10.5px] text-slate-400 font-medium mt-0.5">Guidance at Every Step</div>
+                <div className="text-[10.5px] text-slate-400 font-medium mt-0.5 whitespace-nowrap">Guidance at Every Step</div>
               </div>
             </div>
 
           {/* ── Smartphone device frame (centered flagship frame matching screenshot) ── */}
-          <div className="relative w-[288px] sm:w-[316px] h-[615px] sm:h-[640px] rounded-[56px] bg-gradient-to-br from-[#D7DEE6] via-[#536171] to-[#AAB5C1] p-[3px] shadow-[0_28px_70px_rgba(15,23,42,0.38),inset_0_0_0_1px_rgba(255,255,255,0.55)] border border-[#8793A0] z-10 shrink-0">
+          <div className="relative w-[264px] sm:w-[290px] h-[540px] sm:h-[565px] rounded-[56px] bg-gradient-to-br from-[#D7DEE6] via-[#536171] to-[#AAB5C1] p-[3px] shadow-[0_28px_70px_rgba(15,23,42,0.38),inset_0_0_0_1px_rgba(255,255,255,0.55)] border border-[#8793A0] z-10 shrink-0">
 
             {/* Metallic side controls */}
             <span aria-hidden="true" className="absolute -left-[4px] top-[112px] w-[3px] h-8 rounded-l bg-gradient-to-b from-[#697583] to-[#D5DCE3] shadow-sm" />
@@ -293,27 +287,7 @@ export default function Hero() {
             </div>
 
             {/* Inner Phone Screen */}
-            <div className="relative bg-[#FAFCFB] rounded-[43px] overflow-hidden border border-slate-200/60 h-full flex flex-col justify-between pt-7 px-3.5 pb-2 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.9)]">
-
-              {/* Profile / Header Status Row */}
-              <div className="flex items-center justify-between pb-2 px-0.5 shrink-0">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-[#2FBF71] flex items-center justify-center text-white text-xs font-black shadow-sm">
-                    {formData.firstName ? formData.firstName.charAt(0).toUpperCase() : 'N'}
-                  </div>
-                  <div className="text-left">
-                    <span className="text-[9.5px] text-slate-400 block font-medium leading-none">Hello,</span>
-                    <div className="flex items-center gap-0.5 text-xs font-bold text-slate-800 mt-0.5">
-                      <span>MyClaim <span className="text-[#2FBF71]">India</span></span>
-                      <ChevronRight className="w-3 h-3 text-slate-400" />
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full text-[9px] font-bold text-[#2FBF71]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#2FBF71] animate-pulse" />
-                  MCA Live
-                </div>
-              </div>
+            <div className="relative bg-[#FAFCFB] rounded-[43px] overflow-hidden border border-slate-200/60 h-full flex flex-col justify-between pt-9 px-3.5 pb-2 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.9)]">
 
               {/* Form */}
               <div className="flex-1 flex flex-col justify-between pt-1">
@@ -421,7 +395,7 @@ export default function Hero() {
 
           </div>{/* end outer wrapper */}
 
-          <AppDownloadStrip />
+          <div className="-mt-4 lg:-mt-6 w-full"><AppDownloadStrip /></div>
 
         </div>
 
