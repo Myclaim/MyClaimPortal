@@ -1,0 +1,16 @@
+/* Real-phone status bar used by phoneStatusBar.js (time · signal · Wi-Fi · battery). */
+.mci-sb{position:absolute;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
+  color:#0b0f0d;font-family:-apple-system,'SF Pro Text','Plus Jakarta Sans',system-ui,sans-serif;font-weight:600;
+  letter-spacing:-.01em;line-height:1;pointer-events:none;font-variant-numeric:tabular-nums}
+.mci-sb .mci-sb-time{min-width:2.6em;text-align:center}
+.mci-sb .mci-sb-icons{display:inline-flex;align-items:center;gap:.32em}
+.mci-sb svg{display:block;fill:currentColor;height:.78em;width:auto}
+.mci-sb .mci-sb-bat{height:.86em}
+.mci-sb .mci-sb-batw{display:inline-flex}
+
+/* home hero iPhone: sits either side of the Dynamic Island (top 9px, 22px tall) */
+.mci-sb--hero{top:9px;height:22px;padding:0 18px 0 20px;font-size:11.5px}
+/* solutions / associate phones: island at top 10px, 28px tall */
+.mci-sb--dev{top:10px;height:28px;padding:0 24px 0 28px;font-size:14px}
+/* home "MyClaim experience" phone: a normal in-flow bar (no island) */
+.mci-sb.mci-sb--flow{position:static;padding:0 10px 14px;font-size:14px}

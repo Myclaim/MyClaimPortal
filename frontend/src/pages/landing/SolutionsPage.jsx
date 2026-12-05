@@ -1,0 +1,65 @@
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../../services/api';
+import markup from './solutions/solutionsMarkup.html?raw';
+import { initSolutions } from './solutions/initSolutions';
+import './solutions/solutions.css';
+import { mountStatusBars } from './shared/phoneStatusBar';
+
+/*
+ * Public "Our Solutions" page, ported 1:1 from the "MCI FINAL ALL" /
+ * "MOBILE COMPITABLE WEBSITE" prototype: static markup in
+ * solutions/solutionsMarkup.html, scoped styles in solutions/solutions.css
+ * and the interactive behaviour in solutions/initSolutions.js.
+ */
+const FONTS_ID = 'mci-home-fonts';
+const FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+
+async function submitQuery(data) {
+  const [firstName, ...rest] = (data.name || '').trim().split(/\s+/);
+  await api.post('/leads/public', {
+    firstName,
+    lastName: rest.join(' '),
+    email: data.email,
+    mobile: data.contact,
+    phone: data.contact,
+    serviceInterest: 'General Enquiry',
+    notes: `Captured from Our Solutions page form: ${data.name}${data.email ? ` (${data.email})` : ''} | Query: ${data.mes}`,
+  });
+}
+
+export default function SolutionsPage({ onOpenLogin }) {
+  const rootRef = useRef(null);
+  const navigate = useNavigate();
+  const loginRef = useRef(onOpenLogin);
+  loginRef.current = onOpenLogin;
+
+  useEffect(() => {
+    if (!document.getElementById(FONTS_ID)) {
+      const link = document.createElement('link');
+      link.id = FONTS_ID;
+      link.rel = 'stylesheet';
+      link.href = FONTS_HREF;
+      document.head.appendChild(link);
+    }
+    const prevTitle = document.title;
+    document.title = 'Our Solutions | The MyClaim Experience – Digital Recovery Workspace – MyClaim India';
+
+    const cleanup = initSolutions(rootRef.current, {
+      html: markup,
+      navigate,
+      onOpenLogin: () => loginRef.current && loginRef.current(),
+      submitQuery,
+    });
+    // live time, signal, Wi-Fi and battery on the phone mockups
+    const stopStatusBars = mountStatusBars(rootRef.current);
+    return () => {
+      stopStatusBars();
+      cleanup();
+      document.title = prevTitle;
+    };
+  }, [navigate]);
+
+  return <div className="mci-solutions" ref={rootRef} />;
+}

@@ -48,8 +48,16 @@ import AdminReports from './pages/admin/AdminReports';
 import LandingPage from './pages/landing/LandingPage';
 import ServiceDetailPage from './pages/landing/ServiceDetailPage';
 import ReviewsPage from './pages/landing/ReviewsPage';
-import WhoWeArePage from './components/landing/WhoWeArePage';
-import BecomeAssociatePage from './components/landing/BecomeAssociatePage';
+import AboutPage from './pages/landing/AboutPage';
+import ServicesPage from './pages/landing/ServicesPage';
+import ProcessPage from './pages/landing/ProcessPage';
+import SolutionsPage from './pages/landing/SolutionsPage';
+import NriPage from './pages/landing/NriPage';
+import ResourcesPage from './pages/landing/ResourcesPage';
+import ArticlePage from './pages/landing/ArticlePage';
+import ContactPage from './pages/landing/ContactPage';
+import WebsiteContent from './pages/super-admin/WebsiteContent';
+import BecomeAssociatePage from './pages/landing/BecomeAssociatePage';
 import ChatBot from './components/landing/ChatBot';
 import LoginModal from './components/landing/LoginModal';
 
@@ -63,9 +71,18 @@ function App() {
         <Routes>
           {/* ── Public Landing Pages (Updated UI) ────────── */}
           <Route path="/" element={<LandingPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/services" element={<ServicesPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/services/:slug" element={<ServiceDetailPage />} />
-          <Route path="/reviews" element={<ReviewsPage />} />
-          <Route path="/who-we-are" element={<WhoWeArePage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/our-process" element={<ProcessPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/solutions" element={<SolutionsPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/nri" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/nri-search" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/resources" element={<ResourcesPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/resources/:post" element={<ArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/contact" element={<ContactPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/reviews" element={<ReviewsPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/about" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/who-we-are" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/become-associate" element={<BecomeAssociatePage onOpenLogin={() => setLoginOpen(true)} />} />
 
           {/* ── Authentication ────────────────────────────── */}
@@ -104,6 +121,7 @@ function App() {
             <Route path="super-admin/analytics" element={<ProtectedRoute superAdminOnly={true}><AdvancedAnalytics /></ProtectedRoute>} />
             <Route path="super-admin/activity" element={<ProtectedRoute superAdminOnly={true}><Activity /></ProtectedRoute>} />
             <Route path="super-admin/ai-workspace" element={<ProtectedRoute superAdminOnly={true}><MyClaimAI /></ProtectedRoute>} />
+            <Route path="super-admin/website-content" element={<ProtectedRoute superAdminOnly={true}><WebsiteContent /></ProtectedRoute>} />
             <Route path="clients" element={<ProtectedRoute superAdminOnly={true}><Clients /></ProtectedRoute>} />
             <Route path="clients/add" element={<ProtectedRoute superAdminOnly={true}><ClientForm /></ProtectedRoute>} />
             <Route path="clients/:id" element={<ProtectedRoute superAdminOnly={true} partnerAllowed={true}><ClientProfile /></ProtectedRoute>} />
