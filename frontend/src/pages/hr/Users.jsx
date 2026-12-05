@@ -15,6 +15,7 @@ const ROLE_MAP = {
   team: 'Admin',
   employee: 'Employee',
   staff: 'Employee',
+  content_editor: 'Content Editor',
 };
 
 /** System access role for Employee collection (employee | team | staff) */
@@ -1380,6 +1381,7 @@ const Users = () => {
                     <option value="">Select Role</option>
                     <option value="admin">Admin</option>
                     <option value="employee">Employee</option>
+                    <option value="content_editor">Content Editor (website reviews, blogs, news)</option>
                     <option value="super_partner">Super Partner</option>
                     <option value="partner">Partner</option>
                     <option value="client">Client</option>

@@ -19,6 +19,8 @@ const Login = () => {
       const data = await login(identifier, password);
       if (data?.role === 'client') {
         navigate('/client');
+      } else if (data?.role === 'content_editor') {
+        navigate('/super-admin/website-content');
       } else {
         navigate('/home');
       }

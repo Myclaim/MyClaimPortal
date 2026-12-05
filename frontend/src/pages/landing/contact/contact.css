@@ -497,5 +497,8 @@
 @media(max-width:600px){.mci-contact .ways{grid-template-columns:minmax(0,1fr)}.mci-contact .fcard .top{grid-template-columns:1fr;padding:22px 20px 0}.mci-contact .fcard .top .scene{display:none}.mci-contact .fcard form{grid-template-columns:1fr;padding:18px 20px 26px}.mci-contact .hqc{padding:26px 22px}}
 
 
+/* form errors (save failed) */
+.mci-contact .ferr,.mci-contact .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-contact .logo img,.mci-contact .fg img{mix-blend-mode:multiply;border-radius:0}

@@ -496,5 +496,8 @@
 @media(max-width:600px){.mci-resources .bl{grid-template-columns:minmax(0,1fr)}.mci-resources .sbox kbd{display:none}.mci-resources .nlb form{border-radius:22px;flex-direction:column}}
 
 
+/* form errors (save failed) */
+.mci-resources .ferr,.mci-resources .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-resources .logo img,.mci-resources .fg img{mix-blend-mode:multiply;border-radius:0}

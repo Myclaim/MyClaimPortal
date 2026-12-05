@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
 import markup from './solutions/solutionsMarkup.html?raw';
 import { initSolutions } from './solutions/initSolutions';
 import './solutions/solutions.css';
+import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
 import { mountStatusBars } from './shared/phoneStatusBar';
 
 /*
@@ -16,16 +16,19 @@ const FONTS_ID = 'mci-home-fonts';
 const FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
+// Enquiry form -> Lead Centre, with every field kept.
 async function submitQuery(data) {
-  const [firstName, ...rest] = (data.name || '').trim().split(/\s+/);
-  await api.post('/leads/public', {
-    firstName,
-    lastName: rest.join(' '),
+  await submitWebsiteLead({
+    name: data.name,
     email: data.email,
+    countryCode: data.prefix,
     mobile: data.contact,
-    phone: data.contact,
+    city: data.city,
     serviceInterest: 'General Enquiry',
-    notes: `Captured from Our Solutions page form: ${data.name}${data.email ? ` (${data.email})` : ''} | Query: ${data.mes}`,
+    category: 'General Enquiry',
+    message: data.mes,
+    source: 'Website · Solutions page',
+    formData: data,
   });
 }
 
@@ -51,6 +54,7 @@ export default function SolutionsPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitQuery,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · Solutions footer'),
     });
     // live time, signal, Wi-Fi and battery on the phone mockups
     const stopStatusBars = mountStatusBars(rootRef.current);

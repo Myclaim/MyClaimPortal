@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import markup from './resources/resourcesMarkup.html?raw';
 import { initResources } from './resources/initResources';
 import './resources/resources.css';
+import { subscribeNewsletter } from './shared/forms';
 import { useSiteContent } from './shared/siteContent';
 
 /*
@@ -15,8 +16,10 @@ const FONTS_ID = 'mci-home-fonts';
 const FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
-// The only form on this page is the newsletter sign-up; like the prototype it is not sent anywhere yet.
-async function submitQuery() {}
+// The form on this page is a newsletter sign-up ("Get new guides in your inbox").
+async function submitQuery(data) {
+  await subscribeNewsletter(data.email, 'Website · Resources page');
+}
 
 export default function ResourcesPage({ onOpenLogin }) {
   const rootRef = useRef(null);
@@ -43,6 +46,7 @@ export default function ResourcesPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitQuery,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · Resources footer'),
     });
     return () => {
       cleanup();

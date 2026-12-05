@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
 import markup from './contact/contactMarkup.html?raw';
 import { initContact } from './contact/initContact';
 import './contact/contact.css';
+import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
 
 /*
  * Public "Contact Us" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -16,16 +16,19 @@ const FONTS_ID = 'mci-home-fonts';
 const FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
+// Enquiry form -> Lead Centre, with every field kept.
 async function submitQuery(data) {
-  const [firstName, ...rest] = (data.name || '').trim().split(/\s+/);
-  await api.post('/leads/public', {
-    firstName,
-    lastName: rest.join(' '),
+  await submitWebsiteLead({
+    name: data.name,
     email: data.email,
+    countryCode: data.prefix,
     mobile: data.contact,
-    phone: data.contact,
+    city: data.city,
     serviceInterest: data.topic || 'General Enquiry',
-    notes: `Captured from Contact Us form: ${data.name}${data.email ? ` (${data.email})` : ''} | Topic: ${data.topic || '-'} | Query: ${data.mes}`,
+    category: data.topic || 'General Enquiry',
+    message: data.mes,
+    source: 'Website · Contact Us form',
+    formData: data,
   });
 }
 
@@ -51,6 +54,7 @@ export default function ContactPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitQuery,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · Contact footer'),
     });
     return () => {
       cleanup();

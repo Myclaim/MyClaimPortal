@@ -540,5 +540,8 @@
 @media(max-width:600px){.mci-associate .mg{grid-template-columns:minmax(0,1fr)}.mci-associate .mgc{min-height:auto}.mci-associate .chip.a1{bottom:4%;left:0}.mci-associate .chip.a2{left:12px;top:-18px}.mci-associate .chip.a3{right:0;bottom:4%}}
 
 
+/* form errors (save failed) */
+.mci-associate .ferr,.mci-associate .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-associate .logo img,.mci-associate .fg img{mix-blend-mode:multiply;border-radius:0}

@@ -524,5 +524,8 @@
 @media(max-width:600px){.mci-process .chip.p1{bottom:4%;left:0}.mci-process .chip.p2{left:12px;top:-18px}.mci-process .chip.p3{right:0;bottom:4%}.mci-process .ring2{width:44px;height:44px}.mci-process .stop span{font-size:12px;padding:6px 10px}}
 
 
+/* form errors (save failed) */
+.mci-process .ferr,.mci-process .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-process .logo img,.mci-process .fg img{mix-blend-mode:multiply;border-radius:0}

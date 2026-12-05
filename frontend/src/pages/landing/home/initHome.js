@@ -5,8 +5,9 @@
  * function that removes every listener, timer, observer and animation frame.
  */
 import { CERTS } from './certs';
+import { submitError } from '../shared/forms';
 
-export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead, content }) {
+export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead, subscribe, content }) {
   // Fresh DOM on every init, so listeners from a previous mount die with the old nodes.
   root.innerHTML = markup;
   let alive = true;
@@ -62,7 +63,7 @@ export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead
 $('#mq').innerHTML=[...CERTS,...CERTS].map(c=>`<figure class="cert"><img alt="" loading="lazy" decoding="async" src="${c.src}"><figcaption>${esc(c.name)}</figcaption></figure>`).join('');
 
 /* counters */
-const S='https://www.myclaimindia.com/assets/stats/';
+const S='/landing/stats/'; // stat icons are served from the project (public/landing/stats)
 const STATS=[[1500,'','+','Clients served','clients'],[11500,'','+','Client interactions','interactions'],[90,'','+','Pin codes served','pincodes'],[6,'','+','Countries served','countries'],[500,'₹','+ Cr','Amount reclaimed in Cr','rupee'],[30,'','+','Professional experience','briefcase']];
 $('#stats').innerHTML=STATS.map(s=>`<div class="stat"><img src="${S+s[4]}.jpg" alt="" loading="lazy" onerror="this.outerHTML='<div class=ph>✦</div>'"><b class="num" data-n="${s[0]}" data-p="${s[1]}" data-s="${s[2]}">${s[1]}0${s[2]}</b><span>${s[3]}</span></div>`).join('');
 const fmt=n=>n.toLocaleString('en-IN');
@@ -170,16 +171,25 @@ $$('.fsw button').forEach(b=>b.addEventListener('click',()=>{$$('.fsw button').f
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
 $$('.rv').forEach(el=>io.observe(el));
 
-/* hero form (editable). Connect the marked line to your CRM or form endpoint. */
+/* hero form: saved as a lead (see LandingPage.jsx submitLead). On failure the visitor sees why and can retry. */
+const showErr=(el,msg)=>{el.textContent=msg||'';el.hidden=!msg};
+$('#fm .btn.p').insertAdjacentHTML('beforebegin','<p class="ferr" role="alert" hidden></p>');
 $('#f').addEventListener('submit',async e=>{e.preventDefault();
-const form=e.target,btn=form.querySelector('button[type=submit]'),data=Object.fromEntries(new FormData(form));
-const cc=data.country_code.split(' ')[1];btn.disabled=true;
-try{await submitLead(data)}catch(err){console.warn('Lead submission failed:',err&&err.message)}
-btn.disabled=false;if(!alive)return;
+const form=e.target,btn=form.querySelector('button[type=submit]'),err=form.querySelector('.ferr'),data=Object.fromEntries(new FormData(form));
+if(btn.disabled)return;
+const cc=data.country_code.split(' ')[1],label=btn.textContent;btn.disabled=true;btn.textContent='Sending…';showErr(err,'');
+try{await submitLead(data)}catch(x){btn.disabled=false;btn.textContent=label;if(alive)showErr(err,submitError(x));return}
+btn.disabled=false;btn.textContent=label;if(!alive)return;
 $('#okp').textContent=`Thanks, ${data.first_name}. A claim advisor will review your details and call you on ${cc} ${data.mobile}.`;
 $('#fm').hidden=true;$('#ok').hidden=false});
 $('#again').onclick=()=>{$('#ok').hidden=true;$('#fm').hidden=false};
-$('#nl').addEventListener('submit',e=>{e.preventDefault();$('#nl').hidden=true;$('#nlok').hidden=false});
+/* newsletter (footer) */
+$('#nl').insertAdjacentHTML('afterend','<p class="nlerr" role="alert" hidden></p>');
+$('#nl').addEventListener('submit',async e=>{e.preventDefault();
+const f=$('#nl'),btn=f.querySelector('button'),input=f.querySelector('input'),err=$('.nlerr');
+if(btn.disabled)return;btn.disabled=true;showErr(err,'');
+try{await subscribe(input.value)}catch(x){btn.disabled=false;if(alive)showErr(err,submitError(x));return}
+if(!alive)return;f.hidden=true;$('#nlok').hidden=false});
 
 /* hero: circular orbit around the phone + tilt */
 (()=>{

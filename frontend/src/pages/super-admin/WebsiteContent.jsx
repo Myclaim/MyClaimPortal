@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Star, Plus, Pencil, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Home as HomeIcon,
-  ExternalLink, X, Search, MessageSquare, Newspaper, FileText, Download, Clock, Check, Loader2,
+  ExternalLink, X, Search, MessageSquare, Newspaper, FileText, Download, Clock, Check, Loader2, Sparkles, Mail,
 } from 'lucide-react';
 import api from '../../services/api';
 import { POST_THEMES, REVIEW_CATEGORIES, initials, clearSiteContentCache } from '../landing/shared/siteContent';
@@ -140,6 +140,56 @@ function ReviewForm({ f, set }) {
   );
 }
 
+/* ---------- "Draft with AI" (blogs) ---------- */
+let aiStatus = null; // { available } once checked
+function AIDraftBox({ f, set }) {
+  const [status, setStatus] = useState(aiStatus);
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (aiStatus) return;
+    api.get('/site-content/admin/ai-status')
+      .then((r) => { aiStatus = { available: !!r.data.available }; setStatus(aiStatus); })
+      .catch(() => setStatus({ available: false }));
+  }, []);
+  const hasText = f.title.trim() || f.intro.trim() || f.sections.length;
+  const run = async () => {
+    if (!f.company.trim() && !notes.trim()) { setMsg('Enter the company above or a few notes first.'); return; }
+    if (hasText && !window.confirm('Replace the current title, intro and sections with an AI draft?')) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await api.post('/site-content/admin/ai-draft', { company: f.company, ticker: f.ticker, amount: f.amount, notes }, { timeout: 180000 });
+      const d = r.data.draft;
+      set({ title: d.title, intro: d.intro, sections: d.sections });
+      setMsg('Draft ready below. Please read and correct it before publishing.');
+    } catch (e) {
+      setMsg(e.response?.data?.message || 'The AI draft could not be created right now.');
+    }
+    setBusy(false);
+  };
+  if (!status) return null;
+  return (
+    <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3 dark:border-violet-500/30 dark:bg-violet-500/10">
+      <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-violet-800 dark:text-violet-200"><Sparkles size={16} />Draft with AI</div>
+      {status.available ? (
+        <>
+          <textarea className={inputCls} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
+            placeholder="Optional: facts the AI should use (e.g. year of transfer, number of shareholders, a client story). It will not invent figures." />
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" disabled={busy} onClick={run} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50">
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}{busy ? 'Writing… (about a minute)' : 'Write first draft'}
+            </button>
+            {msg && <span className="text-xs text-violet-900 dark:text-violet-200">{msg}</span>}
+          </div>
+        </>
+      ) : (
+        <p className="text-xs text-violet-900/80 dark:text-violet-200/80">Not set up yet: ask the developer to add an <code>ANTHROPIC_API_KEY</code> to the backend. You can still write the blog yourself.</p>
+      )}
+    </div>
+  );
+}
+
 function PostForm({ f, set }) {
   const setSection = (i, patch) => set({ sections: f.sections.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   const moveSection = (i, d) => {
@@ -155,6 +205,7 @@ function PostForm({ f, set }) {
         <Field label="NSE ticker"><input className={inputCls} value={f.ticker} onChange={(e) => set({ ticker: e.target.value.toUpperCase() })} placeholder="HDFCBANK" /></Field>
         <Field label="Amount (₹ Cr)"><input className={inputCls} value={f.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="1,700" /></Field>
       </div>
+      <AIDraftBox f={f} set={set} />
       <div>
         <span className={labelCls}>Cover colour</span>
         <div className="flex flex-wrap gap-2">
@@ -318,6 +369,65 @@ function Editor({ type, initial, onClose, onSaved }) {
   );
 }
 
+/* ---------- newsletter subscribers ---------- */
+function SubscribersPanel({ flash }) {
+  const [subs, setSubs] = useState(null);
+  const [q, setQ] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.get('/newsletter')
+      .then((r) => setSubs(r.data.subscribers || []))
+      .catch((e) => { setError(e.response?.data?.message || 'Could not load subscribers.'); setSubs([]); });
+  }, []);
+  const shown = (subs || []).filter((x) => !q.trim() || `${x.email} ${x.source}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const exportCsv = () => {
+    const rows = [['Email', 'Signed up on', 'Signed up', 'Status'], ...shown.map((x) => [x.email, x.source || '', new Date(x.createdAt).toISOString().slice(0, 10), x.status])];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `newsletter-subscribers-${today()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const remove = async (x) => {
+    if (!window.confirm(`Remove ${x.email} from the newsletter list?`)) return;
+    try {
+      await api.delete(`/newsletter/${x._id}`);
+      setSubs((list) => list.filter((y) => y._id !== x._id));
+      flash('Removed');
+    } catch (e) { flash(e.response?.data?.message || 'Could not remove.'); }
+  };
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label className="relative min-w-[200px] flex-1">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input className={`${inputCls} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search emails…" />
+        </label>
+        <button type="button" onClick={exportCsv} disabled={!shown.length} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+          <Download size={16} />Export CSV
+        </button>
+      </div>
+      {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        {!subs && <div className="flex items-center justify-center gap-2 p-10 text-slate-500"><Loader2 size={18} className="animate-spin" />Loading…</div>}
+        {subs && !shown.length && <div className="p-10 text-center text-sm text-slate-500">{q ? 'Nothing matches your search.' : 'No one has signed up for the newsletter yet.'}</div>}
+        {shown.map((x) => (
+          <div key={x._id} className="flex items-center gap-4 border-b border-slate-100 px-4 py-3 last:border-0 dark:border-slate-800">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><Mail size={16} /></span>
+            <div className="min-w-0 flex-1">
+              <b className="block truncate text-slate-900 dark:text-white">{x.email}</b>
+              <small className="text-slate-500 dark:text-slate-400">{x.source || 'Website'} · {fmtDay(x.createdAt)}</small>
+            </div>
+            <button type="button" onClick={() => remove(x)} title="Remove" className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"><Trash2 size={18} /></button>
+          </div>
+        ))}
+      </div>
+      {subs && <p className="mt-3 text-xs text-slate-400">{subs.length} subscriber{subs.length === 1 ? '' : 's'} in total.</p>}
+    </>
+  );
+}
+
 /* ---------- page ---------- */
 export default function WebsiteContent() {
   const [tab, setTab] = useState('reviews');
@@ -343,7 +453,7 @@ export default function WebsiteContent() {
 
   useEffect(() => { TABS.forEach((t) => load(t.id)); }, [load]);
 
-  const items = data[tab];
+  const items = data[tab]; // undefined on the Subscribers tab
   const shown = useMemo(() => {
     if (!items) return [];
     const s = q.trim().toLowerCase();
@@ -413,7 +523,7 @@ export default function WebsiteContent() {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Website Content</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Add and update the reviews, blogs and news on myclaimindia.com. Changes go live as soon as you publish.</p>
         </div>
-        <a href={current.site} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+        <a href={current ? current.site : '/'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
           <ExternalLink size={16} />View on website
         </a>
       </div>
@@ -439,7 +549,12 @@ export default function WebsiteContent() {
               <span className="rounded-full bg-slate-200 px-2 text-xs dark:bg-slate-600">{data[t.id] ? data[t.id].length : '…'}</span>
             </button>
           ))}
+          <button type="button" onClick={() => { setTab('subscribers'); setQ(''); }}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'subscribers' ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-300' : 'text-slate-600 dark:text-slate-300'}`}>
+            <Mail size={16} />Subscribers
+          </button>
         </div>
+        {current && (<>
         <label className="relative min-w-[200px] flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input className={`${inputCls} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${current.label.toLowerCase()}…`} />
@@ -447,7 +562,11 @@ export default function WebsiteContent() {
         <button type="button" onClick={() => setEditing({ item: null })} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
           <Plus size={16} />{current.add}
         </button>
+        </>)}
       </div>
+
+      {tab === 'subscribers' && <SubscribersPanel flash={flash} />}
+      {current && (<>
 
       {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
 
@@ -507,6 +626,7 @@ export default function WebsiteContent() {
         })}
       </div>
       <p className="mt-3 text-xs text-slate-400">Use the arrows to change the order on the website. The first review is shown as the big card on the Reviews page.</p>
+      </>)}
 
       {editing && <Editor type={tab} initial={editing.item} onClose={() => setEditing(null)} onSaved={onSaved} />}
       {toast && <div className="fixed bottom-6 left-1/2 z-[110] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xl">{toast}</div>}

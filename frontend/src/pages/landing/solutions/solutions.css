@@ -525,5 +525,8 @@
 @media(max-width:600px){.mci-solutions .cgrid{grid-template-columns:minmax(0,1fr)}.mci-solutions .mini{width:190px;padding:12px}.mci-solutions .m2{right:2%}}
 
 
+/* form errors (save failed) */
+.mci-solutions .ferr,.mci-solutions .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-solutions .logo img,.mci-solutions .fg img{mix-blend-mode:multiply;border-radius:0}

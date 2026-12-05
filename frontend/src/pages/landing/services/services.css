@@ -501,5 +501,8 @@
 @media(max-width:600px){.mci-services .cs ul{grid-template-columns:1fr}.mci-services .dgroups{grid-template-columns:minmax(0,1fr)}.mci-services .dsearch{min-width:0;width:100%}.mci-services .chip.v1{bottom:4%;left:0}.mci-services .chip.v2{left:12px;top:-18px}.mci-services .chip.v3{right:0;bottom:4%}}
 
 
+/* form errors (save failed) */
+.mci-services .ferr,.mci-services .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-services .logo img,.mci-services .fg img{mix-blend-mode:multiply;border-radius:0}

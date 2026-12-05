@@ -53,6 +53,7 @@ function categoryBadgeLabel(category) {
 function sourceTypeLabel(source) {
   if (!source || source === 'N/A') return 'Direct';
   const s = source.toLowerCase();
+  if (s.startsWith('website')) return 'Website'; // public website forms
   if (s.includes('partner referral') || s.includes('partner')) return 'Partner';
   if (s.includes('client')) return 'Client Ref.';
   if (s.includes('super')) return 'Partner';
