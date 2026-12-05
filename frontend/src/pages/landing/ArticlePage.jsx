@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import markup from './article/articleMarkup.html?raw';
+import { initArticle } from './article/initArticle';
+import './article/article.css';
+import { useSiteContent } from './shared/siteContent';
+
+/*
+ * Blog article page (/resources/:post), ported 1:1 from the prototype's
+ * article page: markup in article/articleMarkup.html, scoped styles in
+ * article/article.css and behaviour (post lookup, contents list, share
+ * links, related posts) in article/initArticle.js.
+ */
+const FONTS_ID = 'mci-home-fonts';
+const FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+
+// The only form on this page is the newsletter sign-up; like the prototype it is not sent anywhere yet.
+async function submitQuery() {}
+
+export default function ArticlePage({ onOpenLogin }) {
+  const rootRef = useRef(null);
+  const navigate = useNavigate();
+  // reviews / blogs / news edited in the portal (Super Admin → Website Content)
+  const content = useSiteContent();
+  const { post } = useParams();
+  const loginRef = useRef(onOpenLogin);
+  loginRef.current = onOpenLogin;
+
+  useEffect(() => {
+    if (!document.getElementById(FONTS_ID)) {
+      const link = document.createElement('link');
+      link.id = FONTS_ID;
+      link.rel = 'stylesheet';
+      link.href = FONTS_HREF;
+      document.head.appendChild(link);
+    }
+    const prevTitle = document.title;
+    document.title = 'Unclaimed Shares in IEPF: How to Claim Them | MyClaim India';
+
+    const cleanup = initArticle(rootRef.current, {
+      content,
+      html: markup,
+      navigate,
+      onOpenLogin: () => loginRef.current && loginRef.current(),
+      submitQuery,
+      param: post,
+    });
+    return () => {
+      cleanup();
+      document.title = prevTitle;
+    };
+  }, [navigate, post, content]);
+
+  return <div className="mci-article" ref={rootRef} />;
+}

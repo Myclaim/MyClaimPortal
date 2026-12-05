@@ -29,6 +29,7 @@ import {
   Gift,
   Sun,
   Moon,
+  Globe,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 
@@ -48,6 +49,7 @@ const SECTIONS = [
   { id: 'company-database', label: 'COMPANY DATABASE' },
   { id: 'document-management', label: 'DOCUMENT MANAGEMENT' },
   { id: 'resources', label: 'RESOURCES' },
+  { id: 'website', label: 'WEBSITE' },
   { id: 'support', label: 'SUPPORT' },
   { id: 'automation', label: 'AUTOMATION' },
   { id: 'client-main', label: 'CLIENT PORTAL' },
@@ -353,6 +355,15 @@ const ITEMS = [
     label: 'Resources',
     path: '/operations/resources',
     icon: '📚',
+  },
+
+  // WEBSITE (public site content: reviews, blogs, news) - super admin only
+  {
+    id: 'website-content',
+    section: 'website',
+    label: 'Website Content',
+    path: '/super-admin/website-content',
+    icon: Globe,
   },
 
   // SUPPORT
