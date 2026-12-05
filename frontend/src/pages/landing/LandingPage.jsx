@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
 import markup from './home/homeMarkup.html?raw';
 import certificateImg from '../../assets/landing-home/share-certificate.webp';
 import { initHome } from './home/initHome';
 import './home/home.css';
 import { useSiteContent } from './shared/siteContent';
+import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
 import { mountStatusBars } from './shared/phoneStatusBar';
 
 /*
@@ -27,17 +27,19 @@ const CATEGORY_TO_SERVICE = {
   'Unclaimed dividends search': 'Unclaimed Dividends',
 };
 
+// Hero "Track your unclaimed shares" form -> Lead Centre, with every field kept.
 async function submitLead(data) {
-  const countryCode = (data.country_code || 'IN +91').split(' ')[1] || '+91';
-  await api.post('/leads/public', {
+  await submitWebsiteLead({
     firstName: data.first_name,
     lastName: data.last_name,
     email: data.email,
-    countryCode,
+    countryCode: data.country_code,
     mobile: data.mobile,
-    phone: `${countryCode} ${data.mobile}`.trim(),
+    company: data.company,
     serviceInterest: CATEGORY_TO_SERVICE[data.category] || data.category || 'IEPF Claim & Verification',
-    notes: `Captured from Landing Page hero form: ${data.first_name} ${data.last_name}${data.email ? ` (${data.email})` : ''}${data.company ? ` | Company: ${data.company}` : ''} | Category: ${data.category}`,
+    category: data.category,
+    source: 'Website · Home hero form',
+    formData: data,
   });
 }
 
@@ -66,6 +68,7 @@ export default function LandingPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitLead,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · Home footer'),
     });
     // live time, signal, Wi-Fi and battery on the phone mockups
     const stopStatusBars = mountStatusBars(rootRef.current);

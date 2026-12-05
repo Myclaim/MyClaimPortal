@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
 import markup from './nri/nriMarkup.html?raw';
 import { initNri } from './nri/initNri';
 import './nri/nri.css';
+import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
 
 /*
  * Public "NRI Search" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -15,19 +15,19 @@ const FONTS_ID = 'mci-home-fonts';
 const FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
-// Both NRI forms (hero ticket and the "Raise a query" section) send: name, email, prefix, contact, city, mes
+// Enquiry form -> Lead Centre, with every field kept.
 async function submitQuery(data) {
-  const [firstName, ...rest] = (data.name || '').trim().split(/\s+/);
-  const countryCode = (data.prefix || '').split(' ')[1] || '';
-  await api.post('/leads/public', {
-    firstName,
-    lastName: rest.join(' '),
+  await submitWebsiteLead({
+    name: data.name,
     email: data.email,
-    countryCode,
+    countryCode: data.prefix,
     mobile: data.contact,
-    phone: `${countryCode} ${data.contact || ''}`.trim(),
+    city: data.city,
     serviceInterest: 'NRI Shareholder Assistance',
-    notes: `Captured from NRI page: ${data.name}${data.email ? ` (${data.email})` : ''}${data.city ? ` | City/Country: ${data.city}` : ''} | Query: ${data.mes || ''}`,
+    category: 'NRI Assistance',
+    message: data.mes,
+    source: 'Website · NRI page',
+    formData: data,
   });
 }
 
@@ -53,6 +53,7 @@ export default function NriPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitQuery,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · NRI footer'),
     });
     return () => {
       cleanup();

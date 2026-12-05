@@ -4,10 +4,12 @@
  * initArticle(root, opts) wires up the page inside `root` and returns a cleanup
  * function that removes every listener, timer, observer and animation frame.
  */
+import { submitError } from '../shared/forms';
+
 const SLUGS = ['iepf-claims', 'duplicate-share-certificates', 'demat-physical-shares', 'share-transfer-transmission',
   'nri-shareholder-assistance', 'legal-heir-probate-support', 'hereditary-claims', 'unclaimed-deposits-property'];
 
-export function initArticle(root, { html: markup, navigate, onOpenLogin, submitQuery, param, content }) {
+export function initArticle(root, { html: markup, navigate, onOpenLogin, submitQuery, subscribe, param, content }) {
   root.innerHTML = markup;
   // content managed in the portal (Website Content); missing parts fall back to the built-in lists below
   const C = content || {};
@@ -83,12 +85,21 @@ docOn('click',e=>{const b=e.target.closest('.fq > button');if(!b)return;const it
 const faqHTML=list=>list.map((q,i)=>`<div class="fq${i?'':' on'}"><button type="button" aria-expanded="${!i}"><span>${esc(q[0])}</span><i>+</i></button><div class="a"><div><p>${esc(q[1])}</p></div></div></div>`).join('');
 
 /* forms: <form data-ok="Title|Message with {name}"> — connect the marked line to your backend */
-docOn('submit',e=>{const f=e.target;if(!f.matches('form[data-ok]'))return;e.preventDefault();if(!f.checkValidity()){f.reportValidity();return}
+docOn('submit',async e=>{const f=e.target;if(!f.matches('form[data-ok]'))return;e.preventDefault();if(!f.checkValidity()){f.reportValidity();return}
+const btn=f.querySelector('button[type=submit]')||f.querySelector('button');if(btn&&btn.disabled)return;
 const data=Object.fromEntries(new FormData(f));
-submitQuery(data).catch(err=>console.warn('Query submission failed:',err&&err.message));
+let ferr=f.querySelector('.ferr');if(!ferr){ferr=document.createElement('p');ferr.className='ferr';ferr.setAttribute('role','alert');if(btn)btn.insertAdjacentElement('afterend',ferr);else f.appendChild(ferr)}ferr.hidden=true;
+const label=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Sending…'}
+/* wait until the backend has saved it; on failure keep the form and say why */
+try{await submitQuery(data)}catch(x){if(btn){btn.disabled=false;btn.textContent=label}if(alive){ferr.textContent=submitError(x);ferr.hidden=false}return}
+if(!alive)return;
 const [t,m]=f.dataset.ok.split('|');
 f.innerHTML=`<div class="done" aria-live="polite"><i>${svg('check',38,2.6)}</i><b>${esc(t)}</b><p style="color:var(--mute);max-width:36ch">${esc(m).replace('{name}',esc(data.name||'there')).replace('{contact}',esc(data.contact||data.phone||''))}</p></div>`});
-$('#nl')?.addEventListener('submit',e=>{e.preventDefault();$('#nl').hidden=true;$('#nlok').hidden=false});
+$('#nl')?.addEventListener('submit',async e=>{e.preventDefault();const f=$('#nl'),btn=f.querySelector('button'),input=f.querySelector('input');
+let err=root.querySelector('.nlerr');if(!err){f.insertAdjacentHTML('afterend','<p class="nlerr" role="alert" hidden></p>');err=root.querySelector('.nlerr')}
+if(btn.disabled)return;btn.disabled=true;err.hidden=true;
+try{await subscribe(input.value)}catch(x){btn.disabled=false;if(alive){err.textContent=submitError(x);err.hidden=false}return}
+if(!alive)return;f.hidden=true;$('#nlok').hidden=false});
 
 /* reveal on scroll (call after rendering dynamic content) */
 const rio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');rio.unobserve(e.target)}}),{threshold:.12});

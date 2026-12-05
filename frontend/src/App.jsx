@@ -1,65 +1,91 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import Layout from './components/layout/Layout';
 import { ThemeProvider } from './contexts/ThemeContext';
 
-import ClientDashboard from './pages/dashboards/client/ClientDashboard';
-import Login from './pages/auth/Login';
-import Dashboard from './pages/home/Dashboard';
-import Claims from './pages/claims/Claims';
-import ClaimDetail from './pages/claims/ClaimDetail';
-import Leads from './pages/crm/Leads';
-import Catalog from './pages/catalog/Catalog';
-import Users from './pages/hr/Users';
-import Activity from './pages/activity/Activity';
-import Clients from './pages/clients/Clients';
-import ClientProfile from './pages/clients/ClientProfile';
-import ClientForm from './pages/user-lists/ClientForm';
-import Proposals from './pages/crm/Proposals';
-import Employees from './pages/hr/Employees';
-import SuperAdmin from './pages/super-admin/Overview';
-import Tickets from './pages/super-admin/Tickets';
-import MyClaimAI from './pages/super-admin/MyClaimAI';
-import AdminList from './pages/user-lists/AdminList';
-import PartnerList from './pages/user-lists/PartnerList';
-import PartnerProfile from './pages/user-lists/PartnerProfile';
-import SuperPartnerList from './pages/user-lists/SuperPartnerList';
-import SuperPartnerProfile from './pages/user-lists/SuperPartnerProfile';
-import TaskBoard from './pages/tasks/TaskBoard';
-import HubPage from './pages/hubs/HubPage';
-import StoreMarketplace from './pages/store/StoreMarketplace';
-import ClaimStore from './pages/store/ClaimStore';
-import ServiceStore from './pages/store/ServiceStore';
-import PreIpoStore from './pages/store/PreIpoStore';
-import WealthManagementStore from './pages/store/WealthManagementStore';
-import OperationsHub from './pages/operations/OperationsHub';
-import KYCHub from './pages/operations/KYCHub';
-import StubPage from './pages/stubs/StubPage';
-import EnterpriseDashboard from './pages/dashboards/EnterpriseDashboard';
-import UserAddForm from './pages/user-lists/UserAddForm';
-import AdvancedAnalytics from './pages/analytics/AdvancedAnalytics';
-import DepartmentBoard from './pages/departments/DepartmentBoard';
-import AdminTicketManagement from './pages/admin/AdminTicketManagement';
-import AdminDocumentVerification from './pages/admin/AdminDocumentVerification';
-import AdminReports from './pages/admin/AdminReports';
+const ClientDashboard = lazy(() => import('./pages/dashboards/client/ClientDashboard'));
+const Login = lazy(() => import('./pages/auth/Login'));
+const Dashboard = lazy(() => import('./pages/home/Dashboard'));
+const Claims = lazy(() => import('./pages/claims/Claims'));
+const ClaimDetail = lazy(() => import('./pages/claims/ClaimDetail'));
+const Leads = lazy(() => import('./pages/crm/Leads'));
+const Catalog = lazy(() => import('./pages/catalog/Catalog'));
+const Users = lazy(() => import('./pages/hr/Users'));
+const Activity = lazy(() => import('./pages/activity/Activity'));
+const Clients = lazy(() => import('./pages/clients/Clients'));
+const ClientProfile = lazy(() => import('./pages/clients/ClientProfile'));
+const ClientForm = lazy(() => import('./pages/user-lists/ClientForm'));
+const Proposals = lazy(() => import('./pages/crm/Proposals'));
+const Employees = lazy(() => import('./pages/hr/Employees'));
+const SuperAdmin = lazy(() => import('./pages/super-admin/Overview'));
+const Tickets = lazy(() => import('./pages/super-admin/Tickets'));
+const MyClaimAI = lazy(() => import('./pages/super-admin/MyClaimAI'));
+const AdminList = lazy(() => import('./pages/user-lists/AdminList'));
+const PartnerList = lazy(() => import('./pages/user-lists/PartnerList'));
+const PartnerProfile = lazy(() => import('./pages/user-lists/PartnerProfile'));
+const SuperPartnerList = lazy(() => import('./pages/user-lists/SuperPartnerList'));
+const SuperPartnerProfile = lazy(() => import('./pages/user-lists/SuperPartnerProfile'));
+const TaskBoard = lazy(() => import('./pages/tasks/TaskBoard'));
+const HubPage = lazy(() => import('./pages/hubs/HubPage'));
+const StoreMarketplace = lazy(() => import('./pages/store/StoreMarketplace'));
+const ClaimStore = lazy(() => import('./pages/store/ClaimStore'));
+const ServiceStore = lazy(() => import('./pages/store/ServiceStore'));
+const PreIpoStore = lazy(() => import('./pages/store/PreIpoStore'));
+const WealthManagementStore = lazy(() => import('./pages/store/WealthManagementStore'));
+const OperationsHub = lazy(() => import('./pages/operations/OperationsHub'));
+const KYCHub = lazy(() => import('./pages/operations/KYCHub'));
+const StubPage = lazy(() => import('./pages/stubs/StubPage'));
+const EnterpriseDashboard = lazy(() => import('./pages/dashboards/EnterpriseDashboard'));
+const UserAddForm = lazy(() => import('./pages/user-lists/UserAddForm'));
+const AdvancedAnalytics = lazy(() => import('./pages/analytics/AdvancedAnalytics'));
+const DepartmentBoard = lazy(() => import('./pages/departments/DepartmentBoard'));
+const AdminTicketManagement = lazy(() => import('./pages/admin/AdminTicketManagement'));
+const AdminDocumentVerification = lazy(() => import('./pages/admin/AdminDocumentVerification'));
+const AdminReports = lazy(() => import('./pages/admin/AdminReports'));
 
+// The home page loads with the app; every other page is split into its own file and
+// loaded the first time someone opens it, so the first visit downloads far less code.
 import LandingPage from './pages/landing/LandingPage';
-import ServiceDetailPage from './pages/landing/ServiceDetailPage';
-import ReviewsPage from './pages/landing/ReviewsPage';
-import AboutPage from './pages/landing/AboutPage';
-import ServicesPage from './pages/landing/ServicesPage';
-import ProcessPage from './pages/landing/ProcessPage';
-import SolutionsPage from './pages/landing/SolutionsPage';
-import NriPage from './pages/landing/NriPage';
-import ResourcesPage from './pages/landing/ResourcesPage';
-import ArticlePage from './pages/landing/ArticlePage';
-import ContactPage from './pages/landing/ContactPage';
-import WebsiteContent from './pages/super-admin/WebsiteContent';
-import BecomeAssociatePage from './pages/landing/BecomeAssociatePage';
+const ReviewsPage = lazy(() => import('./pages/landing/ReviewsPage'));
+const AboutPage = lazy(() => import('./pages/landing/AboutPage'));
+const ServicesPage = lazy(() => import('./pages/landing/ServicesPage'));
+const ProcessPage = lazy(() => import('./pages/landing/ProcessPage'));
+const SolutionsPage = lazy(() => import('./pages/landing/SolutionsPage'));
+const NriPage = lazy(() => import('./pages/landing/NriPage'));
+const ResourcesPage = lazy(() => import('./pages/landing/ResourcesPage'));
+const ArticlePage = lazy(() => import('./pages/landing/ArticlePage'));
+const ContactPage = lazy(() => import('./pages/landing/ContactPage'));
+const WebsiteContent = lazy(() => import('./pages/super-admin/WebsiteContent'));
+const BecomeAssociatePage = lazy(() => import('./pages/landing/BecomeAssociatePage'));
 import ChatBot from './components/landing/ChatBot';
 import LoginModal from './components/landing/LoginModal';
+
+// Old service detail links (/services/iepf-claims ...) now open the matching part of the new Services page.
+const SERVICE_ANCHORS = {
+  'iepf-claims': '/services#iepf-claim',
+  'duplicate-share-certificates': '/services#duplicate-shares',
+  'demat-physical-shares': '/services#transmission',
+  'share-transfer-transmission': '/services#transmission',
+  'legal-heir-probate-support': '/services#legal-services',
+  'hereditary-claims': '/services#legal-services',
+  'nri-shareholder-assistance': '/nri',
+  'unclaimed-deposits-property': '/services#all',
+};
+function ServiceRedirect() {
+  const { slug } = useParams();
+  return <Navigate to={SERVICE_ANCHORS[slug] || '/services'} replace />;
+}
+
+function PageLoader() {
+  return (
+    <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }} aria-busy="true" aria-label="Loading">
+      <span style={{ width: 34, height: 34, borderRadius: '50%', border: '3px solid #d9e6dd', borderTopColor: '#16A34A', animation: 'mci-spin-loader .8s linear infinite' }} />
+      <style>{'@keyframes mci-spin-loader{to{transform:rotate(360deg)}}'}</style>
+    </div>
+  );
+}
 
 function App() {
   const [loginOpen, setLoginOpen] = React.useState(false);
@@ -68,11 +94,12 @@ function App() {
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ThemeProvider>
         <AuthProvider>
+        <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* ── Public Landing Pages (Updated UI) ────────── */}
           <Route path="/" element={<LandingPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/services" element={<ServicesPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/services/:slug" element={<ServiceDetailPage />} />
+          <Route path="/services/:slug" element={<ServiceRedirect />} />
           <Route path="/our-process" element={<ProcessPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/solutions" element={<SolutionsPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/nri" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
@@ -121,7 +148,7 @@ function App() {
             <Route path="super-admin/analytics" element={<ProtectedRoute superAdminOnly={true}><AdvancedAnalytics /></ProtectedRoute>} />
             <Route path="super-admin/activity" element={<ProtectedRoute superAdminOnly={true}><Activity /></ProtectedRoute>} />
             <Route path="super-admin/ai-workspace" element={<ProtectedRoute superAdminOnly={true}><MyClaimAI /></ProtectedRoute>} />
-            <Route path="super-admin/website-content" element={<ProtectedRoute superAdminOnly={true}><WebsiteContent /></ProtectedRoute>} />
+            <Route path="super-admin/website-content" element={<ProtectedRoute superAdminOnly={true} contentEditorAllowed={true}><WebsiteContent /></ProtectedRoute>} />
             <Route path="clients" element={<ProtectedRoute superAdminOnly={true}><Clients /></ProtectedRoute>} />
             <Route path="clients/add" element={<ProtectedRoute superAdminOnly={true}><ClientForm /></ProtectedRoute>} />
             <Route path="clients/:id" element={<ProtectedRoute superAdminOnly={true} partnerAllowed={true}><ClientProfile /></ProtectedRoute>} />
@@ -162,6 +189,7 @@ function App() {
 
           </Route>
         </Routes>
+        </Suspense>
         <ChatBot />
         <LoginModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
       </AuthProvider>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import markup from './reviews/reviewsMarkup.html?raw';
 import { initReviews } from './reviews/initReviews';
 import './reviews/reviews.css';
+import { subscribeNewsletter } from './shared/forms';
 import { useSiteContent } from './shared/siteContent';
 
 /*
@@ -15,8 +16,10 @@ const FONTS_ID = 'mci-home-fonts';
 const FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
-// The only form on this page is the newsletter sign-up; like the prototype it is not sent anywhere yet.
-async function submitQuery() {}
+// The form on this page is a newsletter sign-up ("Get new guides in your inbox").
+async function submitQuery(data) {
+  await subscribeNewsletter(data.email, 'Website · Reviews page');
+}
 
 export default function ReviewsPage({ onOpenLogin }) {
   const rootRef = useRef(null);
@@ -43,6 +46,7 @@ export default function ReviewsPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitQuery,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · Reviews footer'),
     });
     return () => {
       cleanup();

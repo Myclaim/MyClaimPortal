@@ -50,7 +50,14 @@ const leadSchema = mongoose.Schema({
 
 
   notes: { type: String },
-  status: { 
+
+  // Website form submissions (public landing pages)
+  countryCode: { type: String }, // e.g. "+91", "+1"
+  company: { type: String }, // company name or folio number the visitor typed
+  source: { type: String }, // which page / form it came from, e.g. "Website · Home hero form"
+  formData: { type: mongoose.Schema.Types.Mixed }, // every field exactly as submitted
+
+  status: {
     type: String, 
     enum: ['new', 'in_discussion', 'not_interested', 'converted'],
     default: 'new' 

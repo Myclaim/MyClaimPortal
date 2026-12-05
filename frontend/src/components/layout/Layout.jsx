@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, Suspense } from 'react';
 import Sidebar from './Sidebar';
 import { Outlet } from 'react-router-dom';
 import { Menu, X, Bell } from 'lucide-react';
@@ -109,7 +109,10 @@ const Layout = () => {
 
       <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
       <main className="main">
-        <Outlet />
+        {/* pages are loaded on demand: keep the sidebar on screen while one loads */}
+        <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', opacity: 0.6 }}>Loading…</div>}>
+          <Outlet />
+        </Suspense>
       </main>
       <CommandPalette />
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}

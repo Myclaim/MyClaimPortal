@@ -4,6 +4,7 @@ import api from '../../services/api';
 import markup from './associate/associateMarkup.html?raw';
 import { initAssociate } from './associate/initAssociate';
 import './associate/associate.css';
+import { subscribeNewsletter } from './shared/forms';
 import { useSiteContent } from './shared/siteContent';
 import { mountStatusBars } from './shared/phoneStatusBar';
 
@@ -21,7 +22,7 @@ const FONTS_HREF =
 // Partner application (name, email, contact, city, profession, mes) goes to the
 // same endpoint the previous Become Associate page used.
 async function submitQuery(data) {
-  await api.post('/partner-requests', {
+  const res = await api.post('/partner-requests', {
     name: data.name,
     fullName: data.name,
     email: data.email,
@@ -30,8 +31,10 @@ async function submitQuery(data) {
     phone: data.contact,
     city: data.city,
     profession: data.profession || 'Associate Partner',
+    referredBy: 'Website · Become Associate form',
     about: `Associate application from website. Profession: ${data.profession || 'N/A'}, City: ${data.city || 'N/A'}${data.mes ? `, Note: ${data.mes}` : ''}`,
   });
+  if (!res.data || res.data.success === false) throw new Error((res.data && res.data.message) || 'Could not save');
 }
 
 export default function BecomeAssociatePage({ onOpenLogin }) {
@@ -59,6 +62,7 @@ export default function BecomeAssociatePage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitQuery,
+      subscribe: (email) => subscribeNewsletter(email, 'Website · Become Associate footer'),
     });
     // live time, signal, Wi-Fi and battery on the phone mockups
     const stopStatusBars = mountStatusBars(rootRef.current);

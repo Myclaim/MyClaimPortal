@@ -52,7 +52,7 @@ const userSchema = mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'team', 'super_admin', 'claim_admin', 'service_admin', 'store_admin', 'employee', 'super_partner', 'partner', 'client'],
+      enum: ['admin', 'team', 'super_admin', 'claim_admin', 'service_admin', 'store_admin', 'employee', 'super_partner', 'partner', 'client', 'content_editor'],
       default: 'team',
     },
     parent_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },

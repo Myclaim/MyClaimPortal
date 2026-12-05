@@ -581,5 +581,8 @@
 
 
 
+/* form errors (save failed) */
+.mci-nri .ferr,.mci-nri .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
 /* logo: hide the white JPG background */
 .mci-nri .logo img,.mci-nri .fg img{mix-blend-mode:multiply;border-radius:0}

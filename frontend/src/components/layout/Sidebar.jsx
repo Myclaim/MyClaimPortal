@@ -713,6 +713,9 @@ const Sidebar = ({ isOpen = false, onClose }) => {
       // Super Admins see everything else
       if (role === 'super_admin') return true;
 
+      // Content editors only manage the public website content
+      if (role === 'content_editor') return item.id === 'website-content';
+
       // Admins see only their allowed sidebar items (RBAC)
       if (role === 'admin') {
         // Admin Portal: only Tickets, Employees, Documents, Tasks, Logs, Reports

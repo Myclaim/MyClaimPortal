@@ -48,6 +48,7 @@ app.use('/api/companies', require('./routes/companyRoutes'));
 app.use('/api/wealth', require('./routes/wealthRoutes'));
 app.use('/api/pre-ipo', require('./routes/preIpoRoutes'));
 app.use('/api/site-content', require('./routes/siteContentRoutes'));
+app.use('/api/newsletter', require('./routes/newsletterRoutes'));
 
 // Basic route
 app.get('/', (req, res) => {

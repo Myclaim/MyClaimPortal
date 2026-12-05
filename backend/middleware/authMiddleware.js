@@ -90,4 +90,13 @@ const adminOrSuperPartner = (req, res, next) => {
   }
 };
 
-module.exports = { protect, admin, superAdminOnly, adminOrSuperPartner };
+// Website Content (public site reviews / blogs / news): super admin or a content editor
+const websiteEditor = (req, res, next) => {
+  if (req.user && ['super_admin', 'content_editor'].includes(req.user.role)) {
+    next();
+  } else {
+    res.status(403).json({ message: 'Not authorized to edit website content' });
+  }
+};
+
+module.exports = { protect, admin, superAdminOnly, adminOrSuperPartner, websiteEditor };

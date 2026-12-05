@@ -2,22 +2,25 @@
  * Website content (CMS) for the public site: reviews, blog posts and news.
  *
  *   GET    /api/site-content/public                 published content for the website (no login)
- *   GET    /api/site-content/admin/:type            everything, incl. drafts        (super admin)
+ *   GET    /api/site-content/admin/:type            everything, incl. drafts        (super admin / content editor)
  *   POST   /api/site-content/admin/:type            create                          (super admin)
  *   PUT    /api/site-content/admin/:type/:id        update                          (super admin)
  *   DELETE /api/site-content/admin/:type/:id        delete                          (super admin)
  *   POST   /api/site-content/admin/:type/reorder    { ids: [...] } new display order (super admin)
  *   POST   /api/site-content/admin/import-defaults  copy the old hardcoded content into empty collections
+ *   GET    /api/site-content/admin/ai-status        is "Draft with AI" available (ANTHROPIC_API_KEY set)?
+ *   POST   /api/site-content/admin/ai-draft         { company, ticker, amount, notes } -> blog draft (not saved)
  *
  * :type is one of reviews | posts | news.
  */
 const express = require('express');
 const router = express.Router();
-const { protect, superAdminOnly } = require('../middleware/authMiddleware');
+const { protect, websiteEditor } = require('../middleware/authMiddleware');
 const SiteReview = require('../models/SiteReview');
 const SitePost = require('../models/SitePost');
 const SiteNews = require('../models/SiteNews');
 const DEFAULTS = require('../data/siteContentDefaults');
+const blogAI = require('../services/blogDraftAI');
 
 const MODELS = { reviews: SiteReview, posts: SitePost, news: SiteNews };
 
@@ -88,8 +91,8 @@ router.get('/public', async (req, res) => {
   }
 });
 
-// ---------- super admin ----------
-router.use('/admin', protect, superAdminOnly);
+// ---------- super admin / content editor ----------
+router.use('/admin', protect, websiteEditor);
 
 router.post('/admin/import-defaults', async (req, res) => {
   try {
@@ -104,6 +107,33 @@ router.post('/admin/import-defaults', async (req, res) => {
     res.json({ success: true, added });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// "Draft with AI" for blogs (these must come before the /admin/:type routes)
+router.get('/admin/ai-status', (req, res) => {
+  res.json({ success: true, available: blogAI.isConfigured(), model: blogAI.MODEL });
+});
+
+router.post('/admin/ai-draft', async (req, res) => {
+  if (!blogAI.isConfigured()) {
+    return res.status(503).json({ success: false, message: 'AI drafting is not set up yet. Add ANTHROPIC_API_KEY to the backend environment.' });
+  }
+  try {
+    const clip = (v, n) => String(v || '').trim().slice(0, n);
+    const draft = await blogAI.draftBlogPost({
+      company: clip(req.body.company, 120),
+      ticker: clip(req.body.ticker, 30),
+      amount: clip(req.body.amount, 30),
+      notes: clip(req.body.notes, 4000),
+    });
+    res.json({ success: true, draft });
+  } catch (err) {
+    console.error('[AI draft]', err.message);
+    // only our own messages pass through; Anthropic API errors (e.g. a bad key = 401) must not reach the
+    // portal as 401, which would log the admin out
+    if (err.expose) return res.status(err.status).json({ success: false, message: err.message });
+    res.status(502).json({ success: false, message: 'The AI draft could not be created right now. Please try again in a minute.' });
   }
 });
 

@@ -510,3 +510,9 @@
 
 /* touch screens use 16px inputs: give the country code room so "IN +91" is not cut */
 @media(pointer:coarse){.mci-home .mob select{width:90px;padding-inline:6px}}
+
+/* form errors (save failed) */
+.mci-home .ferr,.mci-home .nlerr{color:#B42318;font:600 13.5px/1.4 var(--sans);margin:10px 0 0}
+
+/* app not published yet: badges are shown but not clickable */
+.mci-home .store.soon{cursor:default}.mci-home .store.soon:hover{transform:none}

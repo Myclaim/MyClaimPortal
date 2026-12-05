@@ -181,8 +181,18 @@ const updateLead = async (req, res) => {
 
 const createPublicLead = async (req, res) => {
   try {
-    const { firstName, lastName, name, mobile, phone, serviceInterest, notes, city, email } = req.body;
-    const finalPhone = (mobile || phone || '').trim();
+    const { firstName, lastName, name, mobile, phone, serviceInterest, notes, city, email, countryCode, company, source, formData } = req.body;
+    // the website sends the country code separately: keep it instead of assuming +91
+    const code = String(countryCode || '').trim().match(/^\+\d{1,4}$/) ? String(countryCode).trim() : '';
+    const rawPhone = String(mobile || phone || '').trim();
+    const finalPhone = rawPhone.startsWith('+') || !code ? rawPhone : `${code} ${rawPhone}`;
+    // keep a copy of every submitted field (short strings only, so the record stays small)
+    const cleanFormData = {};
+    if (formData && typeof formData === 'object' && !Array.isArray(formData)) {
+      Object.entries(formData).slice(0, 30).forEach(([k, v]) => {
+        if (['string', 'number', 'boolean'].includes(typeof v)) cleanFormData[String(k).slice(0, 60)] = String(v).slice(0, 2000);
+      });
+    }
     const finalFirst = (firstName || '').trim();
     const finalLast = (lastName || '').trim();
     const finalName = (name || `${finalFirst} ${finalLast}`).trim() || 'Website Visitor';
@@ -205,6 +215,10 @@ const createPublicLead = async (req, res) => {
       phone: finalPhone.startsWith('+') ? finalPhone : `+91 ${finalPhone}`,
       email: email || '',
       city: city || '',
+      countryCode: code || (finalPhone.startsWith('+91') ? '+91' : ''),
+      company: String(company || '').trim().slice(0, 300),
+      source: String(source || 'Website').trim().slice(0, 120),
+      formData: Object.keys(cleanFormData).length ? cleanFormData : undefined,
       serviceInterest: serviceInterest || 'Claim Recovery / IEPF Check',
       notes: notes || 'Lead captured from Landing Page Phone Claim Check Form',
       status: 'new',
