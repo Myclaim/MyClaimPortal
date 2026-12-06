@@ -1,0 +1,56 @@
+/*
+ * Fixes for the animated 3D illustrations (svg.scene) used across the public pages
+ * (Home process player, Our Process, About, Services, Become Associate ...).
+ * In the prototype some moving parts crossed faces or sat on top of other objects,
+ * so they looked "cut". Each scene is picked by its aria-label; `translate` moves a
+ * group without fighting the transform its animation already uses.
+ */
+
+/* Step 2 · Collect: documents leave from beside the client (not across her face) and drop into the file */
+[class^="mci-"] svg.scene[aria-label^="Client handing certificates"] .a-fly { animation-name: scn-docs; }
+@keyframes scn-docs {
+  0%   { transform: translate(6px, 46px) scale(.7) rotate(-6deg); opacity: 0; }
+  18%  { opacity: 1; }
+  55%  { transform: translate(20px, -12px) scale(1) rotate(4deg); }
+  85%  { opacity: 1; }
+  100% { transform: translate(42px, 66px) scale(.45) rotate(12deg); opacity: 0; }
+}
+/* ...and the "Certificates, KYC & bank proof" bubble no longer covers the advisor's head */
+[class^="mci-"] svg.scene[aria-label^="Client handing certificates"] .a-pop { translate: 0 -20px; }
+
+/* Step 3 · Check: the magnifier scans the share certificate instead of passing over the expert's head */
+[class^="mci-"] svg.scene[aria-label^="Expert inspecting"] .a-scan2 { animation-name: scn-scan; }
+@keyframes scn-scan {
+  0%, 100% { transform: translate(62px, -58px); }
+  33%      { transform: translate(98px, -80px); }
+  66%      { transform: translate(86px, -40px); }
+}
+
+/* Step 4 · Confirm: "All parties agree" sits beside the registrar building, not on it */
+[class^="mci-"] svg.scene[aria-label^="Advisor, client and company"] .a-pop2 { translate: 14px 52px; }
+
+/* Step 6 · Contract: "Clear scope & fees in writing" moves off the contract and the pen */
+[class^="mci-"] svg.scene[aria-label^="Client and advisor shaking"] .a-pop { translate: 26px 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [class^="mci-"] svg.scene * { animation: none !important; }
+}
+
+/*
+ * Hero cards: the right-hand info chip sat across a character or the building
+ * (About: "₹500+ Cr" over the father's legs, Services: "1,500+ clients" over the woman,
+ * Our Process: "1 coordinator" over the building, Become Associate: "Associate Panel"
+ * next to the "All parties agree" bubble). Drop it to the platform's lower corner.
+ */
+@media (min-width: 961px) {
+  .mci-about .hcard .chip.c3,
+  .mci-services .hcard .chip.v3,
+  .mci-process .hcard .chip.p3,
+  .mci-associate .hcard .chip.a3 { bottom: 7%; }
+}
+
+/* Solutions hero: the "Family tree" card was drawn behind the illustration, cutting its text */
+.mci-solutions .hstack .mini { z-index: 2; }
+@media (min-width: 961px) {
+  .mci-solutions .hstack .m2 { top: 63%; }
+}

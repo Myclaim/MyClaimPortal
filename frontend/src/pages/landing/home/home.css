@@ -288,8 +288,8 @@
 .mci-home .eph h4{font:800 23px var(--sans);margin:22px 0 14px}
 .mci-home .et{display:grid;grid-template-columns:repeat(3,1fr);background:#F3F6F4;border-radius:12px;font:600 14px var(--sans);color:#66788C;text-align:center}
 .mci-home .et span{padding:11px 0}.mci-home .et span:first-child{background:#fff;color:var(--ink);border-bottom:2px solid var(--g);border-radius:12px 0 0 0}
-.mci-home .er{display:flex;gap:14px;align-items:center;border:1px solid #E6EEE9;border-radius:18px;padding:14px;margin-top:12px;animation:mci-pop .45s both}
-@keyframes mci-pop{from{opacity:0;transform:translateY(10px)}}
+.mci-home .er{display:flex;gap:14px;align-items:center;border:1px solid #E6EEE9;border-radius:18px;padding:14px;margin-top:12px;animation:mci-popin .45s both}
+@keyframes mci-popin{from{opacity:0;transform:translateY(10px)}}
 .mci-home .er i{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:#E7F8EE;color:var(--gd)}
 .mci-home .er:nth-child(2) i{background:#EEE9FF;color:#6D4AE0}.mci-home .er:nth-child(4) i{background:#E4EEFF;color:#2F6BDB}
 .mci-home .er b{font:700 15px/1.3 var(--sans);display:block}.mci-home .er small{color:var(--mute);font-size:13px;line-height:1.35;display:block}

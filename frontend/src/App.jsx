@@ -48,6 +48,8 @@ const AdminReports = lazy(() => import('./pages/admin/AdminReports'));
 // The home page loads with the app; every other page is split into its own file and
 // loaded the first time someone opens it, so the first visit downloads far less code.
 import LandingPage from './pages/landing/LandingPage';
+// fixes for the animated illustrations shared by several public pages
+import './pages/landing/shared/scenes.css';
 const ReviewsPage = lazy(() => import('./pages/landing/ReviewsPage'));
 const AboutPage = lazy(() => import('./pages/landing/AboutPage'));
 const ServicesPage = lazy(() => import('./pages/landing/ServicesPage'));
