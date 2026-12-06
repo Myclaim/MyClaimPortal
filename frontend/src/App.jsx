@@ -60,6 +60,7 @@ const ResourcesPage = lazy(() => import('./pages/landing/ResourcesPage'));
 const ArticlePage = lazy(() => import('./pages/landing/ArticlePage'));
 const ContactPage = lazy(() => import('./pages/landing/ContactPage'));
 const WebsiteContent = lazy(() => import('./pages/super-admin/WebsiteContent'));
+const WebsiteEnquiries = lazy(() => import('./pages/super-admin/WebsiteEnquiries'));
 const BecomeAssociatePage = lazy(() => import('./pages/landing/BecomeAssociatePage'));
 import ChatBot from './components/landing/ChatBot';
 import LoginModal from './components/landing/LoginModal';
@@ -151,6 +152,7 @@ function App() {
             <Route path="super-admin/activity" element={<ProtectedRoute superAdminOnly={true}><Activity /></ProtectedRoute>} />
             <Route path="super-admin/ai-workspace" element={<ProtectedRoute superAdminOnly={true}><MyClaimAI /></ProtectedRoute>} />
             <Route path="super-admin/website-content" element={<ProtectedRoute superAdminOnly={true} contentEditorAllowed={true}><WebsiteContent /></ProtectedRoute>} />
+            <Route path="super-admin/website-enquiries" element={<ProtectedRoute superAdminOnly={true}><WebsiteEnquiries /></ProtectedRoute>} />
             <Route path="clients" element={<ProtectedRoute superAdminOnly={true}><Clients /></ProtectedRoute>} />
             <Route path="clients/add" element={<ProtectedRoute superAdminOnly={true}><ClientForm /></ProtectedRoute>} />
             <Route path="clients/:id" element={<ProtectedRoute superAdminOnly={true} partnerAllowed={true}><ClientProfile /></ProtectedRoute>} />

@@ -365,6 +365,14 @@ const ITEMS = [
     path: '/super-admin/website-content',
     icon: Globe,
   },
+  {
+    // every website form submission with its details (client data: super admin only)
+    id: 'website-enquiries',
+    section: 'website',
+    label: 'Website Enquiries',
+    path: '/super-admin/website-enquiries',
+    icon: Bell,
+  },
 
   // SUPPORT
   {

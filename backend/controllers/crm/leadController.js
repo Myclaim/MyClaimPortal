@@ -271,4 +271,4 @@ const createPublicLead = async (req, res) => {
   }
 };
 
-module.exports = { getLeads, createLead, updateLeadStatus, updateLead, createPublicLead };
+module.exports = { getLeads, createLead, updateLeadStatus, updateLead, createPublicLead, bustLeadsCache };
