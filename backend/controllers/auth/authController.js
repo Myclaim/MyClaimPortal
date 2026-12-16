@@ -13,15 +13,22 @@ const generateToken = (id) => {
   });
 };
 
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const authUser = async (req, res) => {
-  const { email, password } = req.body;
-  const loginId = email.toLowerCase();
+  try {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Please enter your ID and password' });
+  }
+  const loginId = String(email).trim().toLowerCase();
+  const safeId = escapeRegex(loginId);
 
   const emailQuery = { 
     $or: [
-      { email: { $regex: new RegExp('^' + loginId + '$', 'i') } }, 
+      { email: { $regex: new RegExp('^' + safeId + '$', 'i') } }, 
       { username: loginId },
-      { client_id_ref: { $regex: new RegExp('^' + loginId + '$', 'i') } }
+      { client_id_ref: { $regex: new RegExp('^' + safeId + '$', 'i') } }
     ] 
   };
   
@@ -46,6 +53,10 @@ const authUser = async (req, res) => {
     });
   } else {
     res.status(401).json({ message: 'Invalid credentials. Use Email or Username' });
+  }
+  } catch (error) {
+    console.error('[AUTH] Login failed:', error.message);
+    res.status(500).json({ message: 'Login is temporarily unavailable. Please try again in a minute.' });
   }
 };
 
