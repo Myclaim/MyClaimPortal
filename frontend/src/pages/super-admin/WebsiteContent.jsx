@@ -591,7 +591,7 @@ export default function WebsiteContent() {
               )}
               {tab === 'reviews' && <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-sm font-bold text-white">{initials(it.name)}</span>}
               {tab === 'posts' && <span className="h-10 w-14 shrink-0 rounded-lg" style={{ background: `linear-gradient(135deg, ${(POST_THEMES[it.theme] || POST_THEMES.blue)[1]}, ${(POST_THEMES[it.theme] || POST_THEMES.blue)[0]})` }} />}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="text-slate-900 dark:text-white">{title}</b>
                   <StatusBadge type={tab} item={it} />
@@ -601,7 +601,7 @@ export default function WebsiteContent() {
                 <small className="text-slate-500 dark:text-slate-400">{sub}</small>
                 {text && <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">{text}</p>}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="ml-auto flex items-center gap-1">
                 {tab !== 'news' && (
                   <button type="button" onClick={() => patch(it, { featured: !it.featured }, it.featured ? 'Removed from featured' : 'Marked as featured')} title={it.featured ? 'Remove from featured' : 'Mark as featured'} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <Star size={18} className={it.featured ? 'fill-amber-400 text-amber-400' : ''} />
