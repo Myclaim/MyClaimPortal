@@ -92,20 +92,17 @@ const Layout = () => {
         onClick={closeSidebar}
       />
 
-      {/* Mobile menu button */}
-      <button
-        className="mobile-menu-btn"
-        onClick={toggleSidebar}
-        style={{
-          position: 'fixed',
-          top: 16,
-          left: 16,
-          zIndex: 150,
-        }}
-        aria-label="Toggle menu"
-      >
-        {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
-      </button>
+      {/* Mobile top bar: holds the menu button in its own row so it never covers page headers */}
+      <div className="mobile-topbar">
+        <button
+          className="mobile-menu-btn"
+          onClick={toggleSidebar}
+          aria-label="Toggle menu"
+        >
+          {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+        <img src="/logo.png" alt="MyClaim India" className="mobile-topbar-logo" />
+      </div>
 
       <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
       <main className="main">
