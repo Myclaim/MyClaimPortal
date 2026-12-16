@@ -87,7 +87,7 @@ const Topbar = ({ title }) => {
     }
   };
   return (
-    <header style={{ 
+    <header className="portal-topbar" style={{ 
       background: 'rgba(17, 24, 45, 0.85)', 
       backdropFilter: 'blur(16px)',
       borderBottom: '1px solid var(--glass-border)',
@@ -110,7 +110,7 @@ const Topbar = ({ title }) => {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-        <div style={{ 
+        <div className="portal-topbar-search" style={{ 
           display: 'flex', alignItems: 'center', background: 'var(--bg-primary)', 
           borderRadius: '14px', padding: '10px 18px', border: '1px solid var(--glass-border)',
           gap: '12px'
@@ -151,7 +151,7 @@ const Topbar = ({ title }) => {
           </div>
 
           {showDropdown && (
-            <div style={{ position: 'absolute', top: '50px', right: 0, width: '340px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', boxShadow: '0 10px 40px rgba(0,0,0,0.3)', zIndex: 100, overflow: 'hidden' }}>
+            <div className="portal-topbar-dropdown" style={{ position: 'absolute', top: '50px', right: 0, width: '340px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', boxShadow: '0 10px 40px rgba(0,0,0,0.3)', zIndex: 100, overflow: 'hidden' }}>
               <div style={{ padding: '16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg)' }}>
                 <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text)' }}>Notifications</span>
                 {unreadCount > 0 && <span style={{ fontSize: '12px', background: 'var(--accent-green)', color: '#000', padding: '2px 8px', borderRadius: '10px', fontWeight: 700 }}>{unreadCount} New</span>}
@@ -195,7 +195,7 @@ const Topbar = ({ title }) => {
           <div style={{ width: 32, height: 32, background: 'var(--accent-green)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#000' }}>
             <User size={18} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="portal-topbar-profile-text" style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>System Admin</span>
             <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--accent-green)', textTransform: 'uppercase' }}>Verified</span>
           </div>
