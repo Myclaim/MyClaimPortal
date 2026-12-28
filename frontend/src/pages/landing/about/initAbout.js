@@ -106,7 +106,7 @@ const rio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.tar
 function watchReveal(){$$('.rv:not(.in)').forEach(el=>rio.observe(el))}
 
 /* scroll-lit paragraph: <p class="reveal" data-hl="word|word"> */
-$$('.reveal').forEach(rv=>{const HL=new RegExp('^('+(rv.dataset.hl||'^$')+')','i');rv.innerHTML=rv.textContent.trim().split(/\s+/).map(w=>`<span${HL.test(w)?' class="hl"':''}>${esc(w)} </span>`).join('');const ws=[...rv.children];
+$$('.reveal').forEach(rv=>{if(rv.dataset.hi&&root.closest('.lang-hi')){rv.textContent=rv.dataset.hi;rv.dataset.hl=rv.dataset.hiHl}const HL=new RegExp('^('+(rv.dataset.hl||'^$')+')','i');rv.innerHTML=rv.textContent.trim().split(/\s+/).map(w=>`<span${HL.test(w)?' class="hl"':''}>${esc(w)} </span>`).join('');const ws=[...rv.children];
 if(still){ws.forEach(s=>s.classList.add('on'));return}
 const tick=()=>{const r=rv.getBoundingClientRect();const p=Math.min(1,Math.max(0,(innerHeight*.85-r.top)/(r.height+innerHeight*.35)));const n=Math.round(p*ws.length);ws.forEach((s,i)=>s.classList.toggle('on',i<n))};addEventListener('scroll',tick,{passive:true});tick()});
 

@@ -208,9 +208,9 @@ if(still){run=true;frame(0);run=false}else requestAnimationFrame(frame)})();
 
 /* reasons: pick to add to the query */
 const RS=['Lost certificates or documents','Succession after the death of an investor','Signature mismatch','Issue of duplicate documents','Conversion of physical shares to demat','Change of address','Company name change, amalgamation, merger or unlisting','Matured insurance or in-operative bank account','Name correction'];
-$('#cloud').innerHTML=RS.map(r=>`<button type="button" aria-pressed="false"><i>+</i>${esc(r)}</button>`).join('');
+$('#cloud').innerHTML=RS.map((r,i)=>`<button type="button" data-i="${i}" aria-pressed="false"><i>+</i>${esc(r)}</button>`).join('');
 const picked=new Set();
-$('#cloud').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=b.textContent.slice(1);
+$('#cloud').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=RS[b.dataset.i];
 if(picked.has(r)){picked.delete(r);b.classList.remove('pk');b.setAttribute('aria-pressed',false);b.firstChild.textContent='+'}else{picked.add(r);b.classList.add('pk');b.setAttribute('aria-pressed',true);b.firstChild.textContent='✓'}
 const ta=$('#q-mes');if(ta){ta.value=picked.size?'My situation: '+[...picked].join('; ')+'.':''}
 $('#picked').textContent=picked.size?`${picked.size} added to your query. `:'';
