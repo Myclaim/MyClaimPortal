@@ -9,6 +9,10 @@ import { submitError } from '../shared/forms';
 import { avatar } from '../shared/siteContent';
 import { DEFAULT_POSTS } from '../shared/defaultPosts';
 
+// "View demo" button: paste the YouTube link between the quotes.
+// While it is empty the button goes to the "how it works" section of this page.
+const DEMO_VIDEO = '';
+
 export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead, subscribe, content, loadMedia }) {
   // Fresh DOM on every init, so listeners from a previous mount die with the old nodes.
   root.innerHTML = markup;
@@ -63,7 +67,9 @@ export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead
   // ---------------- page ----------------
 /* hero: "IEPF claims." types itself in several languages, then the other services */
 (()=>{const el=$('#tyw');if(!el||still)return;const box=el.parentNode;
-const WORDS=[['en','IEPF claims.'],['hi','IEPF क्लेम्स.'],['mr','IEPF दावे.'],['gu','IEPF ક્લેઈમ્સ.'],['ta','IEPF க்ளைம்ஸ்.'],['kn','IEPF ಕ್ಲೇಮ್ಸ್.'],
+// Hindi version of the site: Hindi phrases that complete "वापस पाएँ अपने … आसान तरीके से"
+const HINDI=root.closest('.lang-hi')&&['IEPF में गए शेयर','खोए हुए शेयर','डुप्लीकेट शेयर','बकाया डिविडेंड','कागज़ी शेयर','पुराने निवेश'].map(x=>['hi',x]);
+const WORDS=HINDI||[['en','IEPF claims.'],['hi','IEPF क्लेम्स.'],['mr','IEPF दावे.'],['gu','IEPF ક્લેઈમ્સ.'],['ta','IEPF க்ளைம்ஸ்.'],['kn','IEPF ಕ್ಲೇಮ್ಸ್.'],
 ['en','Lost shares.'],['en','Duplicate shares.'],['en','Unclaimed dividends.'],['en','Transmission of shares.'],['en','NRI assistance.'],['en','Legal support.']];
 // whole letters (with their matras), so a half-formed character never shows
 const split=s=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('hi',{granularity:'grapheme'}).segment(s)].map(x=>x.segment):[...s];
@@ -74,6 +80,7 @@ const show=()=>{el.textContent=W[w][1].slice(0,n).join('')};
 const fit=()=>{el.lang=W[w][0];el.style.fontSize='';el.textContent=WORDS[w][1];const r=box.clientWidth*.93/el.getBoundingClientRect().width;if(r<1)el.style.fontSize=r.toFixed(3)+'em';show()};
 const erase=()=>{if(n>0){n--;show();setTimeout(erase,45)}else{w=(w+1)%W.length;fit();setTimeout(type,300)}};
 const type=()=>{n++;show();if(n<W[w][1].length)setTimeout(type,110);else setTimeout(erase,1600)};
+if(HINDI)fit();
 setTimeout(erase,2000)})();
 
 /* certificate marquee (moves right to left) */
@@ -223,10 +230,11 @@ if(btn.disabled)return;btn.disabled=true;showErr(err,'');
 try{await subscribe(input.value)}catch(x){btn.disabled=false;if(alive)showErr(err,submitError(x));return}
 if(!alive)return;f.hidden=true;$('#nlok').hidden=false});
 
-/* hero: circular orbit around the phone + tilt */
+if(DEMO_VIDEO)Object.assign($('#demo'),{href:DEMO_VIDEO,target:'_blank',rel:'noopener noreferrer'});
+
+/* hero: circular orbit around the phone */
 (()=>{
 const stg=$('.stage'),ph=$('.phone'),cards=$$('.oi'),dots=$$('.dot'),r1=$('#r1'),r2=$('#r2'),r3=$('#r3'),bg=$('.herobg');
-if(matchMedia('(hover:hover)').matches&&!still){stg.addEventListener('pointermove',e=>{const r=ph.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;ph.style.transform=`perspective(1100px) rotateY(${x*7}deg) rotateX(${-y*5}deg)`});stg.addEventListener('pointerleave',()=>ph.style.transform='')}
 let R,half,T=.6,sp=1,tsp=1,last=0,px=0,py=0,tx=0,ty=0,run=true;
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 function size(){const W=stg.clientWidth,H=stg.clientHeight;R=Math.max(150,Math.min(W/2-cards[0].offsetWidth/2+8,H/2-40));half=ph.offsetWidth/2;

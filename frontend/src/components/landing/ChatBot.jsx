@@ -1,31 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { CHAT, TOPICS, topicOf } from './chatText';
 
-const BOT_NAME = 'MyClaim Assistant';
-const BOT_AVATAR = '🤖';
-
-const QUICK_REPLIES = [
-  'How do I recover IEPF shares?',
-  'What documents are needed?',
-  'How long does recovery take?',
-  'Is there any upfront fee?',
-  'NRI claim process?',
-];
-
-const BOT_RESPONSES = {
-  'how do i recover iepf shares': `Great question! To recover shares from IEPF:\n\n1. Identify your unclaimed shares\n2. File IEPF-5 form online\n3. Submit physical documents to the company's RTA\n4. IEPF authority reviews & transfers\n\nWe handle this entire process for you! Would you like a free consultation? 😊`,
-  'what documents are needed': `Typically you'll need:\n\n📄 PAN Card\n📄 Aadhaar Card\n📄 Bank passbook / cancelled cheque\n📄 Original share certificates (if any)\n📄 Death certificate (for transmission)\n\nOur team will guide you with the exact list for your specific case!`,
-  'how long does recovery take': `Timeline depends on the type of claim:\n\n⏱ Unclaimed Dividends: 30-60 days\n⏱ IEPF Share Claims: 60-90 days\n⏱ Transmission cases: 45-75 days\n\nWe keep you updated at every step. Complex cases may take longer.`,
-  'is there any upfront fee': `No upfront fees! 🎉\n\nWe work on a **success-fee model** — you pay only when we successfully recover your funds.\n\nNo recovery = No fee. Completely risk-free for you!`,
-  'nri claim process': `We've served clients in 6+ countries! 🌍\n\nFor NRIs, the entire process can be done:\n✅ Remotely via email & video calls\n✅ No need to visit India in most cases\n✅ Special NRI documentation handled\n\nCall or WhatsApp us at +91 85110 00454`,
+// The website's language switch sets <html lang>; portal pages are always English.
+const readLang = () => (document.documentElement.lang === 'hi' ? 'hi' : 'en');
+const watchLang = (changed) => {
+  const mo = new MutationObserver(changed);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  return () => mo.disconnect();
 };
-
-function getBotReply(text) {
-  const lower = text.toLowerCase().trim();
-  for (const key of Object.keys(BOT_RESPONSES)) {
-    if (lower.includes(key) || key.includes(lower)) return BOT_RESPONSES[key];
-  }
-  return `Thanks for reaching out! 😊\n\nFor personalized assistance, please:\n📞 Call: +91 85110 00454\n💬 WhatsApp: +91 85110 00454\n📧 Email: info@myclaimindia.com\n\nOur recovery experts will get back to you within 24 hours!`;
-}
 
 function TypingIndicator() {
   return (
@@ -44,13 +26,10 @@ function TypingIndicator() {
 
 export default function ChatBot() {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      from: 'bot',
-      text: `👋 Hello! I'm the **MyClaim India Assistant**.\n\nI can help you with questions about recovering unclaimed shares, dividends, IEPF claims, and more.\n\nHow can I help you today?`,
-      time: new Date(),
-    }
-  ]);
+  const lang = useSyncExternalStore(watchLang, readLang);
+  const t = CHAT[lang];
+  // { say } bot answer and { ask } ready-made question follow the page's language; { text } is what the visitor typed
+  const [messages, setMessages] = useState(() => [{ from: 'bot', say: 'welcome', time: new Date() }]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
   const [showBubble, setShowBubble] = useState(false);
@@ -60,8 +39,8 @@ export default function ChatBot() {
 
   useEffect(() => {
     // Show attention bubble after 3s
-    const t = setTimeout(() => setShowBubble(true), 3000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setShowBubble(true), 3000);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -75,19 +54,22 @@ export default function ChatBot() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, typing]);
 
-  const sendMessage = (text) => {
-    if (!text.trim()) return;
-    const userMsg = { from: 'user', text: text.trim(), time: new Date() };
-    setMessages(prev => [...prev, userMsg]);
+  const send = (question, topic, answerLang) => {
+    setMessages(prev => [...prev, { from: 'user', ...question, time: new Date() }]);
     setInput('');
     setQuickRepliesUsed(true);
     setTyping(true);
     setTimeout(() => {
       setTyping(false);
-      const reply = getBotReply(text);
-      setMessages(prev => [...prev, { from: 'bot', text: reply, time: new Date() }]);
+      setMessages(prev => [...prev, { from: 'bot', say: topic, lang: answerLang, time: new Date() }]);
     }, 1200 + Math.random() * 600);
   };
+  const sendTyped = () => {
+    const text = input.trim();
+    // a question written in Hindi script gets a Hindi answer, also on the English site
+    if (text) send({ text }, topicOf(text), /[\u0900-\u097F]/.test(text) ? 'hi' : undefined);
+  };
+  const textOf = (m) => m.text || (m.ask ? t.ask[m.ask] : CHAT[m.lang || lang].say[m.say]);
 
   const formatText = (text) => {
     return text.split('\n').map((line, i) => (
@@ -102,8 +84,10 @@ export default function ChatBot() {
 
   const formatTime = (date) => date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
+  const font = lang === 'hi' ? { fontFamily: "'Noto Sans Devanagari', sans-serif" } : undefined;
+
   return (
-    <>
+    <div style={font}>
       {/* Floating Button */}
       <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-2">
         {/* Attention bubble */}
@@ -113,7 +97,7 @@ export default function ChatBot() {
             onClick={() => setOpen(true)}
             style={{ animation: 'fadeInUp 0.4s ease' }}
           >
-            💬 Have a query? Ask us!
+            {t.bubble}
             <div className="absolute -bottom-2 right-4 w-3 h-3 bg-white border-b border-r border-slate-200 rotate-45" />
           </div>
         )}
@@ -121,7 +105,7 @@ export default function ChatBot() {
         <button
           onClick={() => setOpen(o => !o)}
           id="chatbot-toggle"
-          aria-label="Open MyClaim Chat Assistant"
+          aria-label={open ? t.close : t.openLabel}
           className="relative w-12 h-12 rounded-full bg-gradient-to-br from-[#2FBF71] to-emerald-600 text-white shadow-lg shadow-emerald-500/30 flex items-center justify-center hover:scale-105 transition-transform duration-300"
         >
           {open ? (
@@ -157,13 +141,13 @@ export default function ChatBot() {
             M
           </div>
           <div className="flex-1">
-            <p className="text-white font-bold text-sm">{BOT_NAME}</p>
+            <p className="text-white font-bold text-sm">{t.name}</p>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 bg-emerald-300 rounded-full animate-pulse" />
-              <span className="text-white/80 text-xs">Online · Typically replies instantly</span>
+              <span className="text-white/80 text-xs">{t.online}</span>
             </div>
           </div>
-          <button onClick={() => setOpen(false)} className="text-white/70 hover:text-white transition-colors">
+          <button onClick={() => setOpen(false)} aria-label={t.close} className="text-white/70 hover:text-white transition-colors">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-5 h-5">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -182,7 +166,7 @@ export default function ChatBot() {
                   ? 'bg-[#2FBF71] text-white rounded-br-sm'
                   : 'bg-white text-slate-700 border border-slate-200 rounded-bl-sm shadow-sm'
                 }`}>
-                  {formatText(msg.text)}
+                  {formatText(textOf(msg))}
                 </div>
                 <span className="text-[10px] text-slate-400 px-1">{formatTime(msg.time)}</span>
               </div>
@@ -195,13 +179,13 @@ export default function ChatBot() {
         {/* Quick Replies */}
         {!quickRepliesUsed && (
           <div className="px-4 py-2 bg-[#F8F9FB] border-t border-slate-200/60 flex gap-2 overflow-x-auto no-scrollbar">
-            {QUICK_REPLIES.map(qr => (
+            {TOPICS.map(topic => (
               <button
-                key={qr}
-                onClick={() => sendMessage(qr)}
+                key={topic}
+                onClick={() => send({ ask: topic }, topic)}
                 className="flex-shrink-0 text-xs bg-white border border-[#2FBF71]/40 text-[#2FBF71] font-semibold px-3 py-2 rounded-full hover:bg-emerald-50 transition-colors whitespace-nowrap"
               >
-                {qr}
+                {t.ask[topic]}
               </button>
             ))}
           </div>
@@ -214,12 +198,13 @@ export default function ChatBot() {
             type="text"
             value={input}
             onChange={e => setInput(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && sendMessage(input)}
-            placeholder="Type your question..."
+            onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && sendTyped()}
+            placeholder={t.placeholder}
             className="flex-1 bg-slate-50 border border-slate-200 rounded-full px-4 py-2.5 text-sm text-[#1C1C1C] placeholder-slate-400 outline-none focus:border-[#2FBF71] focus:ring-2 focus:ring-[#2FBF71]/10 transition"
           />
           <button
-            onClick={() => sendMessage(input)}
+            onClick={sendTyped}
+            aria-label={t.send}
             disabled={!input.trim()}
             className="w-10 h-10 rounded-full bg-[#2FBF71] disabled:bg-slate-200 text-white flex items-center justify-center transition-colors flex-shrink-0"
           >
@@ -231,7 +216,7 @@ export default function ChatBot() {
 
         {/* Footer brand */}
         <div className="text-center py-2 bg-white border-t border-slate-100">
-          <p className="text-[10px] text-slate-400">Powered by <span className="font-bold text-[#2FBF71]">MyClaim India</span></p>
+          <p className="text-[10px] text-slate-400">{t.powered} <span className="font-bold text-[#2FBF71]">MyClaim India</span></p>
         </div>
       </div>
 
@@ -243,6 +228,6 @@ export default function ChatBot() {
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
-    </>
+    </div>
   );
 }

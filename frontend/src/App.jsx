@@ -48,6 +48,7 @@ const AdminReports = lazy(() => import('./pages/admin/AdminReports'));
 // The home page loads with the app; every other page is split into its own file and
 // loaded the first time someone opens it, so the first visit downloads far less code.
 import LandingPage from './pages/landing/LandingPage';
+import SiteLanguage from './pages/landing/i18n/SiteLanguage';
 // fixes for the animated illustrations shared by several public pages
 import './pages/landing/shared/scenes.css';
 const ReviewsPage = lazy(() => import('./pages/landing/ReviewsPage'));
@@ -104,22 +105,24 @@ function App() {
         <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* ── Public Landing Pages (Updated UI) ────────── */}
-          <Route path="/" element={<LandingPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/services" element={<ServicesPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/services/:slug" element={<ServiceRedirect />} />
-          <Route path="/our-process" element={<ProcessPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/solutions" element={<SolutionsPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/nri" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/nri-search" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/resources" element={<ResourcesPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/resources/:post" element={<ArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/media" element={<MediaPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/media/:slug" element={<MediaArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/contact" element={<ContactPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/reviews" element={<ReviewsPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/about" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/who-we-are" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
-          <Route path="/become-associate" element={<BecomeAssociatePage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route element={<SiteLanguage />}>
+            <Route path="/" element={<LandingPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/services" element={<ServicesPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/services/:slug" element={<ServiceRedirect />} />
+            <Route path="/our-process" element={<ProcessPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/solutions" element={<SolutionsPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/nri" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/nri-search" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/resources" element={<ResourcesPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/resources/:post" element={<ArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/media" element={<MediaPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/media/:slug" element={<MediaArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/contact" element={<ContactPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/reviews" element={<ReviewsPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/about" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/who-we-are" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
+            <Route path="/become-associate" element={<BecomeAssociatePage onOpenLogin={() => setLoginOpen(true)} />} />
+          </Route>
 
           {/* ── Authentication ────────────────────────────── */}
           <Route path="/login" element={<Login />} />
