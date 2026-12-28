@@ -38,3 +38,6 @@ mobile_app/macos/Pods/
 .cache/
 scratch/
 backend/uploads/
+
+# raw design files (zips, prototypes), not used by the code
+/sample/
