@@ -6,13 +6,13 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Pencil, Trash2, Eye, EyeOff, ExternalLink, X, Search, Loader2, Upload, Sparkles } from 'lucide-react';
+import { Plus, Pencil, Trash2, Eye, EyeOff, ExternalLink, X, Search, Loader2, Sparkles } from 'lucide-react';
 import api from '../../services/api';
 import RichTextEditor from '../../components/editor/RichTextEditor';
 import { uploadPicture } from '../../components/editor/uploadPicture';
 import { POST_THEMES, clearSiteContentCache } from '../landing/shared/siteContent';
 import { cleanRichHtml, mediaImageUrl, toStoredHtml } from '../landing/shared/richText';
-import { Field, errorText, iconBtn, inputCls, labelCls } from './websiteUi';
+import { Field, PictureField, errorText, iconBtn, inputCls, labelCls } from './websiteUi';
 
 const API = '/site-content/admin/posts';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -91,31 +91,6 @@ function AIDraftBox({ f, onDraft }) {
   );
 }
 
-function PictureField({ f, set }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  const pick = async (file) => {
-    if (!file) return;
-    setBusy(true); setMsg('');
-    try { set({ image: await uploadPicture(file) }); } catch (e) { setMsg(e.response?.data?.message || e.message); }
-    setBusy(false);
-  };
-  return (
-    <div>
-      <span className={labelCls}>Blog picture (optional)</span>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 focus-within:ring-2 focus-within:ring-emerald-500 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}{f.image ? 'Change picture' : 'Upload picture'}
-          <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
-        </label>
-        {f.image && <button type="button" onClick={() => set({ image: '' })} className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10">Remove</button>}
-      </div>
-      <span role="alert" className="mt-1 block text-xs text-red-600">{msg}</span>
-      <span className="mt-1 block text-xs text-slate-400">Shown on the left of the blog list. Without a picture, the coloured cover below is used.</span>
-    </div>
-  );
-}
-
 function Editor({ initial, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
     ...EMPTY, ...initial,
@@ -170,7 +145,7 @@ function Editor({ initial, onClose, onSaved }) {
             <div className="space-y-4">
               <Field label="Title *"><input className={inputCls} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. How to recover HDFC Bank unclaimed shares from IEPF" /></Field>
               <Field label="Intro *" hint="The first paragraph. Also shown in the blog list."><textarea className={inputCls} rows={4} value={f.intro} onChange={(e) => set({ intro: e.target.value })} /></Field>
-              <PictureField f={f} set={set} />
+              <PictureField image={f.image} onChange={(image) => set({ image })} label="Blog picture (optional)" hint="Shown on the left of the blog list. Without a picture, the coloured cover below is used." />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Publish date" hint="A future date schedules the blog: it goes live on that day.">
                   <input type="date" className={inputCls} value={f.date} onChange={(e) => set({ date: e.target.value })} />

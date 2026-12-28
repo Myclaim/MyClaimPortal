@@ -4,6 +4,9 @@ import markup from './home/homeMarkup.html?raw';
 import certificateImg from '../../assets/landing-home/share-certificate.webp';
 import { initHome } from './home/initHome';
 import './home/home.css';
+import './home/insights.css';
+import api from '../../services/api';
+import { mediaImageUrl } from './shared/richText';
 import { useSiteContent } from './shared/siteContent';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
 import { mountStatusBars } from './shared/phoneStatusBar';
@@ -44,6 +47,12 @@ async function submitLead(data) {
   });
 }
 
+// "In the media" list, managed in Super Admin → Media (same order as the Media page).
+async function loadMedia() {
+  const r = await api.get('/site-content/public/media');
+  return (r.data.media || []).map((m) => ({ ...m, img: mediaImageUrl(m.image) }));
+}
+
 export default function LandingPage({ onOpenLogin }) {
   const rootRef = useRef(null);
   const navigate = useNavigate();
@@ -69,6 +78,7 @@ export default function LandingPage({ onOpenLogin }) {
       navigate,
       onOpenLogin: () => loginRef.current && loginRef.current(),
       submitLead,
+      loadMedia,
       subscribe: (email) => subscribeNewsletter(email, 'Website · Home footer'),
     });
     // live time, signal, Wi-Fi and battery on the phone mockups

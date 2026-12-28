@@ -5,6 +5,7 @@
  * function that removes every listener, timer, observer and animation frame.
  */
 import { submitError } from '../shared/forms';
+import { avatar } from '../shared/siteContent';
 
 const SLUGS = ['iepf-claims', 'duplicate-share-certificates', 'demat-physical-shares', 'share-transfer-transmission',
   'nri-shareholder-assistance', 'legal-heir-probate-support', 'hereditary-claims', 'unclaimed-deposits-property'];
@@ -154,7 +155,7 @@ const R=C.reviews?C.reviews:[
 {n:'Advocate Sneha Parikh',r:'Succession & Legal Consultant (Surat)',c:['pt'],k:'Court & IEPF Legal Associate',q:'Collaborating with MyClaim India has expanded our legal practice. Their specialized technical knowledge of MCA rules combined with our court filings delivers unparalleled outcomes for complex family hereditary disputes.'}];
 {const rs=$$('.rstats b[data-n]'),np=R.filter(x=>x.c[0]==='pt').length;[R.length-np,np].forEach((v,i)=>{if(rs[i]){rs[i].dataset.n=v;rs[i].textContent=v}})}
 const ini=n=>n.replace(/^(Dr\.|CA|Advocate)\s+/,'').split(/\s+/).map(w=>w[0]).slice(0,2).join('');
-const card=(x,feat)=>`<figure class="rc${x.c[0]==='pt'?' pt':''}${feat?' feat':''}" style="margin:0 0 22px"><div class="top"><span class="stars" aria-label="5 out of 5 stars">★★★★★</span><span class="vf">${x.c[0]==='pt'?'Certified Partner':'Verified Claimant'}</span></div><blockquote>“${esc(x.q)}”</blockquote>${x.k?`<span class="case">${esc(x.k)}</span>`:''}<div class="tags">${x.c.map(c=>`<span>${CAT[c]}</span>`).join('')}</div><figcaption class="who"><span class="av">${ini(x.n)}</span><div><b>${esc(x.n)}</b><small>${esc(x.r)}</small></div></figcaption></figure>`;
+const card=(x,feat)=>`<figure class="rc${x.c[0]==='pt'?' pt':''}${feat?' feat':''}" style="margin:0 0 22px"><div class="top"><span class="stars" aria-label="5 out of 5 stars">★★★★★</span><span class="vf">${x.c[0]==='pt'?'Certified Partner':'Verified Claimant'}</span></div><blockquote>“${esc(x.q)}”</blockquote>${x.k?`<span class="case">${esc(x.k)}</span>`:''}<div class="tags">${x.c.map(c=>`<span>${CAT[c]}</span>`).join('')}</div><figcaption class="who">${avatar(ini(x.n),x.img)}<div><b>${esc(x.n)}</b><small>${esc(x.r)}</small></div></figcaption></figure>`;
 /* filters */
 const cnt=k=>R.filter(x=>x.c.includes(k)).length;
 $('#filters').innerHTML=`<button type="button" aria-pressed="true" data-k="all">All Reviews<b>${R.length}</b></button>`+Object.keys(CAT).map(k=>`<button type="button" aria-pressed="false" data-k="${k}">${CAT[k]}<b>${cnt(k)}</b></button>`).join('');
@@ -163,11 +164,12 @@ function render(){const list=R.filter(x=>fk==='all'||x.c.includes(fk));$('#grid'
 render();
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fk=b.dataset.k;$$('#filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 /* featured story deck */
-const F=R.filter(x=>x.f),deck=$('#deck');
-deck.insertAdjacentHTML('afterbegin',F.map((x,i)=>`<div class="dk" data-p="${i}"><span class="stars">★★★★★</span><blockquote>“${esc(x.q)}”</blockquote><div class="who"><span class="av">${ini(x.n)}</span><div><b>${esc(x.n)}</b><small>${esc(x.r)}</small></div></div><span class="case">${esc(x.k)}</span></div>`).join(''));
+/* no featured review: show the first three */
+const FR=R.filter(x=>x.f),F=FR.length?FR:R.slice(0,3),deck=$('#deck');
+deck.insertAdjacentHTML('afterbegin',F.map((x,i)=>`<div class="dk" data-p="${i}"><span class="stars">★★★★★</span><blockquote>“${esc(x.q)}”</blockquote><div class="who">${avatar(ini(x.n),x.img)}<div><b>${esc(x.n)}</b><small>${esc(x.r)}</small></div></div>${x.k?`<span class="case">${esc(x.k)}</span>`:''}</div>`).join(''));
 const dks=$$('.dk');let dtop=0,hold=0;
 function deckSet(){dks.forEach((d,i)=>{const p=(i-dtop+dks.length)%dks.length;d.dataset.p=p;d.setAttribute('aria-hidden',p!==0)})}
-function next(dir){const cur=dks[dtop];if(dir>0&&!still){cur.dataset.p='out';setTimeout(()=>{dtop=(dtop+1)%dks.length;deckSet()},350)}else{dtop=(dtop+dir+dks.length)%dks.length;deckSet()}}
+function next(dir){if(dks.length<2)return;const cur=dks[dtop];if(dir>0&&!still){cur.dataset.p='out';setTimeout(()=>{dtop=(dtop+1)%dks.length;deckSet()},350)}else{dtop=(dtop+dir+dks.length)%dks.length;deckSet()}}
 deckSet();
 $('#dnext').onclick=()=>{hold=Date.now()+9000;next(1)};$('#dprev').onclick=()=>{hold=Date.now()+9000;next(-1)};
 if(!still)setInterval(()=>{if(Date.now()>hold&&!document.hidden)next(1)},5200);

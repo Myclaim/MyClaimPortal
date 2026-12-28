@@ -36,7 +36,7 @@ const MODELS = { reviews: SiteReview, posts: SitePost, news: SiteNews, media: Si
 
 // Fields the portal may set for each type (anything else in the body is ignored).
 const FIELDS = {
-  reviews: ['kind', 'name', 'role', 'quote', 'caseLabel', 'categories', 'rating', 'featured', 'showOnHome', 'status', 'order'],
+  reviews: ['kind', 'name', 'role', 'image', 'quote', 'caseLabel', 'categories', 'rating', 'featured', 'showOnHome', 'status', 'order'],
   posts: ['title', 'slug', 'company', 'ticker', 'amount', 'image', 'theme', 'date', 'intro', 'body', 'sections', 'featured', 'status', 'order'],
   news: ['title', 'summary', 'date', 'url', 'status', 'order'],
   media: ['title', 'slug', 'summary', 'source', 'url', 'image', 'date', 'body', 'status', 'order'],
@@ -57,7 +57,7 @@ const pick = (type, body) => {
       }))
       .filter((s) => s.heading || s.body || s.bullets.length);
   }
-  if (type === 'media' || type === 'posts') {
+  if (type !== 'news') {
     if (out.url && !/^https?:\/\//i.test(String(out.url).trim())) throw new Error('The article link must start with http:// or https://');
     if (out.image && !/^(https?:\/\/|\/site-content\/media-image\/[a-f0-9]{24}$)/i.test(String(out.image).trim())) throw new Error('The image link must start with http:// or https://');
   }

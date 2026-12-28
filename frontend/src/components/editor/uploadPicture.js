@@ -1,13 +1,13 @@
 import api from '../../services/api';
 
 // Shrinks big photos in the browser, then stores them. Returns the saved path.
-export async function uploadPicture(file) {
+export async function uploadPicture(file, maxSide = 1600) {
   if (!/^image\//.test(file.type)) throw new Error('Please choose an image file.');
   let blob = file;
   if (file.type !== 'image/gif') {
     let bmp;
     try { bmp = await createImageBitmap(file); } catch { throw new Error('This image type is not supported. Please use a JPG or PNG.'); }
-    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k);
     c.height = Math.round(bmp.height * k);

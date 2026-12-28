@@ -43,6 +43,11 @@ export const initials = (name = '') => name
   .replace(/^(Dr\.|CA|CS|Adv\.|Advocate|Mr\.|Mrs\.|Ms\.)\s+/i, '')
   .split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 2).join('');
 
+// Round picture on the review cards: the photo if there is one, else the initials.
+const attr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const avatar = (ini, img) => `<span class="av" style="position:relative;overflow:hidden">${attr(ini)}${img
+  ? `<img src="${attr(img)}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%">` : ''}</span>`;
+
 const isoDay = (d) => {
   const t = d ? new Date(d) : new Date();
   return Number.isNaN(t.getTime()) ? new Date().toISOString().slice(0, 10) : t.toISOString().slice(0, 10);
@@ -58,9 +63,10 @@ export function adaptSiteContent(data) {
     k: r.caseLabel || '',
     f: r.featured ? 1 : 0,
     q: r.quote,
+    img: mediaImageUrl(r.image),
     home: !!r.showOnHome,
   }));
-  const asTestimonial = (x) => [x.q, initials(x.n), x.n, x.r, x.k];
+  const asTestimonial = (x) => [x.q, initials(x.n), x.n, x.r, x.k, x.img];
   // home shows the top 3 in portal order; a new review is added at the top, so it shows first
   const homeClient = reviews.filter((x) => x.home && x.c[0] !== 'pt').slice(0, 3);
   const homePartner = reviews.filter((x) => x.home && x.c[0] === 'pt').slice(0, 3);

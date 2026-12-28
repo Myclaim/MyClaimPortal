@@ -10,6 +10,7 @@ const siteReviewSchema = new mongoose.Schema(
     kind: { type: String, enum: ['client', 'partner'], default: 'client' },
     name: { type: String, required: true, trim: true },
     role: { type: String, trim: true, default: '' }, // e.g. "USA NRI Investor", "Chartered Accountant (Ahmedabad)"
+    image: { type: String, trim: true, default: '' }, // photo of the person; empty = their initials
     quote: { type: String, required: true, trim: true },
     caseLabel: { type: String, trim: true, default: '' }, // e.g. "Titan & Reliance IEPF Recovery (₹42 Lakhs)"
     categories: [{ type: String, enum: REVIEW_CATEGORIES }],

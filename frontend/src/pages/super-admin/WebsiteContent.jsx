@@ -11,6 +11,8 @@ import {
   ExternalLink, X, Search, MessageSquare, Newspaper, Download, Check, Loader2, Mail,
 } from 'lucide-react';
 import api from '../../services/api';
+import { PictureField } from './websiteUi';
+import { mediaImageUrl } from '../landing/shared/richText';
 import { REVIEW_CATEGORIES, initials, clearSiteContentCache } from '../landing/shared/siteContent';
 
 const TABS = [
@@ -23,7 +25,7 @@ const dayOf = (d) => (d ? new Date(d).toISOString().slice(0, 10) : today());
 const fmtDay = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const EMPTY = {
-  reviews: { kind: 'client', name: '', role: '', quote: '', caseLabel: '', categories: [], rating: 5, featured: false, showOnHome: true, status: 'draft' },
+  reviews: { kind: 'client', name: '', role: '', image: '', quote: '', caseLabel: '', categories: [], rating: 5, featured: false, showOnHome: true, status: 'draft' },
   news: { title: '', summary: '', date: today(), url: '', status: 'draft' },
 };
 
@@ -58,6 +60,16 @@ function Toggle({ checked, onChange, label }) {
 }
 
 /* ---------- previews (look like the website cards) ---------- */
+// Photo of the reviewer, or their initials.
+function Avatar({ name, image, className }) {
+  return (
+    <span className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-500 font-bold text-white ${className}`}>
+      {initials(name) || '?'}
+      {image && <img src={mediaImageUrl(image)} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_20%]" />}
+    </span>
+  );
+}
+
 function ReviewPreview({ f }) {
   return (
     <div className={`rounded-2xl border p-5 ${f.featured ? 'border-transparent bg-gradient-to-br from-emerald-900 to-emerald-700 text-white' : 'border-slate-200 bg-white text-slate-800'}`}>
@@ -68,7 +80,7 @@ function ReviewPreview({ f }) {
       <p className="mt-3 text-sm leading-relaxed">“{f.quote || 'Review text will appear here…'}”</p>
       {f.caseLabel && <span className={`mt-3 inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold ${f.featured ? 'bg-white/10' : 'bg-emerald-50 text-emerald-700'}`}>{f.caseLabel}</span>}
       <div className="mt-4 flex items-center gap-3 border-t border-current/10 pt-3">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-500 text-xs font-bold text-white">{initials(f.name) || '?'}</span>
+        <Avatar name={f.name} image={f.image} className="h-9 w-9 text-xs" />
         <div><b className="block text-sm">{f.name || 'Name'}</b><small className="opacity-70">{f.role || 'Role / city'}</small></div>
       </div>
     </div>
@@ -92,6 +104,7 @@ function ReviewForm({ f, set }) {
         <Field label="Name *"><input className={inputCls} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Dr. Ramesh Kania" /></Field>
         <Field label="Role / city"><input className={inputCls} value={f.role} onChange={(e) => set({ role: e.target.value })} placeholder={f.kind === 'partner' ? 'e.g. Chartered Accountant (Ahmedabad)' : 'e.g. USA NRI Investor'} /></Field>
       </div>
+      <PictureField image={f.image} onChange={(image) => set({ image })} maxSide={480} label="Photo (optional)" hint="Shown in the circle next to the name. Without a photo, the initials are shown." />
       <Field label="Review *"><textarea className={inputCls} rows={5} value={f.quote} onChange={(e) => set({ quote: e.target.value })} placeholder="What the client said, in their words" /></Field>
       <Field label="Case / result (optional)" hint="Shown as a green tag, e.g. “Titan & Reliance IEPF Recovery (₹42 Lakhs)”">
         <input className={inputCls} value={f.caseLabel} onChange={(e) => set({ caseLabel: e.target.value })} />
@@ -437,7 +450,7 @@ export default function WebsiteContent() {
                   <button type="button" onClick={() => move(index, 1)} disabled={index === items.length - 1} className="rounded p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" aria-label="Move down"><ArrowDown size={16} /></button>
                 </div>
               )}
-              {tab === 'reviews' && <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-sm font-bold text-white">{initials(it.name)}</span>}
+              {tab === 'reviews' && <Avatar name={it.name} image={it.image} className="h-10 w-10 text-sm" />}
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="text-slate-900 dark:text-white">{title}</b>
