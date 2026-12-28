@@ -1,4 +1,4 @@
-import requests
+from .session import session
 
 class DocumentsAPIClient:
     """
@@ -12,7 +12,7 @@ class DocumentsAPIClient:
         GET /api/documents/missing
         """
         try:
-            response = requests.get(f"{self.base_url}/documents/missing", timeout=10)
+            response = session.get(f"{self.base_url}/documents/missing", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -24,7 +24,7 @@ class DocumentsAPIClient:
         GET /api/documents/{doc_id}
         """
         try:
-            response = requests.get(f"{self.base_url}/documents/{doc_id}", timeout=10)
+            response = session.get(f"{self.base_url}/documents/{doc_id}", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -36,7 +36,7 @@ class DocumentsAPIClient:
         GET /api/documents/pending
         """
         try:
-            response = requests.get(f"{self.base_url}/documents/pending", timeout=10)
+            response = session.get(f"{self.base_url}/documents/pending", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -48,7 +48,7 @@ class DocumentsAPIClient:
         GET /api/documents/rejected
         """
         try:
-            response = requests.get(f"{self.base_url}/documents/rejected", timeout=10)
+            response = session.get(f"{self.base_url}/documents/rejected", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:

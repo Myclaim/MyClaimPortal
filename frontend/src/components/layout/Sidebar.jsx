@@ -414,56 +414,56 @@ const ITEMS = [
     id: 'emp-home',
     section: 'dashboard',
     label: 'Dashboard',
-    path: '/',
+    path: '/home',
     icon: Home,
   },
   {
     id: 'emp-tasks',
     section: 'task-board',
     label: 'My Tasks',
-    path: '/?tab=tasks',
+    path: '/home?tab=tasks',
     icon: '📌',
   },
   {
     id: 'emp-tickets',
     section: 'task-board',
     label: 'Assigned Tickets',
-    path: '/?tab=tickets',
+    path: '/home?tab=tickets',
     icon: Ticket,
   },
   {
     id: 'emp-docs',
     section: 'document-management',
     label: 'Documents',
-    path: '/?tab=docs',
+    path: '/home?tab=docs',
     icon: '📁',
   },
   {
     id: 'emp-activity',
     section: 'communication-log',
     label: 'Activity Log',
-    path: '/?tab=activity',
+    path: '/home?tab=activity',
     icon: Activity,
   },
   {
     id: 'emp-profile',
     section: 'security',
     label: 'Profile',
-    path: '/?tab=profile',
+    path: '/home?tab=profile',
     icon: UserCircle,
   },
   {
     id: 'emp-calendar',
     section: 'task-board',
     label: 'Work Calendar',
-    path: '/?tab=calendar',
+    path: '/home?tab=calendar',
     icon: CalendarDays,
   },
   {
     id: 'emp-notifications',
     section: 'communication-log',
     label: 'Notifications',
-    path: '/?tab=notifications',
+    path: '/home?tab=notifications',
     icon: Bell,
     supportsBadge: true,
   },
@@ -603,12 +603,15 @@ const Sidebar = ({ isOpen = false, onClose }) => {
   const activeId = useMemo(() => {
     const fullPath = location.pathname + location.search;
     // 1. Try exact full path match first (includes query string)
-    const exactMatch = ITEMS.find(i => i.path === fullPath);
+    // (employees, clients and the rest have their own items, some with the same path)
+    const own = ITEMS.filter(i => (i.id.startsWith('emp-') ? 'employee' : i.id.startsWith('client-') && i.id !== 'client-list' ? 'client' : 'other')
+      === (['employee', 'client'].includes(user?.role) ? user.role : 'other'));
+    const exactMatch = own.find(i => i.path === fullPath);
     if (exactMatch) return exactMatch.id;
     // 2. Fall back to pathname-only match (ignore query string)
-    const pathMatch = ITEMS.find(i => i.path === location.pathname);
+    const pathMatch = own.find(i => i.path === location.pathname);
     return pathMatch ? pathMatch.id : 'home';
-  }, [location]);
+  }, [location, user]);
 
   // Track which item was just clicked for the blink animation
   const [pressedId, setPressedId] = React.useState(null);
@@ -695,7 +698,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
             {typeof Icon === 'string' ? Icon : <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />}
           </span>
           <span style={{ fontSize: '13.5px', fontWeight: isActive ? 700 : 500, letterSpacing: '0.01em' }}>{item.label}</span>
-          {badge && (
+          {Boolean(badge) && (
             <span style={{ 
               marginLeft: 'auto', fontSize: '10px', fontWeight: 800, 
               background: isActive ? 'var(--accent-green)' : 'rgba(34, 197, 94, 0.1)', 

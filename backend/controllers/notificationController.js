@@ -1,7 +1,7 @@
 const Notification = require('../models/Notification');
 const Ticket = require('../models/Ticket');
 const User = require('../models/User');
-const Client = require('../models/client/Client');
+const { canAccessUser } = require('../utils/accessScope');
 
 // @desc    Get all notifications for logged in user (Client, Employee, Partner, Admin)
 // @route   GET /api/notifications
@@ -145,6 +145,10 @@ const notifyClient = async (req, res) => {
 
     if (!clientId || !title || !message) {
       return res.status(400).json({ success: false, message: 'clientId, title, and message are required.' });
+    }
+
+    if (req.user.role === 'client' || !(await canAccessUser(req.user, clientId))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to notify this client.' });
     }
 
     const notif = await Notification.create({

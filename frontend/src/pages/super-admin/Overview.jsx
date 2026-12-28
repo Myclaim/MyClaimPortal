@@ -26,20 +26,13 @@ const useCountUp = (end, duration = 1500) => {
   return count;
 };
 
-// Formatter for currency
-const formatCurrency = (val) => {
-  if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)} Cr`;
-  if (val >= 100000) return `₹${(val / 100000).toFixed(1)} L`;
-  return `₹${val.toLocaleString('en-IN')}`;
-};
-
 const SuperAdminOverview = () => {
   const dashboardRef = useRef(null);
   const [metrics, setMetrics] = useState({
     totalUsers: 0,
     managers: 0,
     personnel: 0,
-    revenue: 0
+    completed: 0
   });
   const [recentActivity, setRecentActivity] = useState([]);
   const [activeChartIndex, setActiveChartIndex] = useState(null);
@@ -55,14 +48,12 @@ const SuperAdminOverview = () => {
         const managers = (users.admin || 0) + (users.super_admin || 0);
         const personnel = (users.employee || 0) + (users.partner || 0) + (users.super_partner || 0);
         
-        // Calculate revenue from proposals (assuming 1.5Cr per proposal as per backend logic)
-        const revenue = (data.proposals?.total || 0) * 15000000;
 
         setMetrics({
           totalUsers: total,
           managers: managers,
           personnel: personnel,
-          revenue: revenue
+          completed: data.tickets?.completed || 0
         });
 
         if (data.activity && data.activity.length > 0) {
@@ -74,15 +65,14 @@ const SuperAdminOverview = () => {
           })));
         }
 
-        if (data.productivity && data.productivity.length > 0) {
-          setChartData(data.productivity.map(p => ({
-            label: p.label.split(' ')[0], // Use first word for chart label
-            val: p.val
-          })));
-        } else {
-          // Fallback or empty state for charts if backend doesn't provide
-          setChartData([]);
-        }
+        // Tickets opened in the last 6 months of this year, as a share of the busiest month
+        const opened = data.monthly?.thisYear?.opened || [];
+        const busiest = Math.max(1, ...opened);
+        const month = new Date().getMonth();
+        const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        setChartData(opened
+          .map((count, i) => ({ label: names[i], count, val: Math.round((count / busiest) * 100) }))
+          .slice(Math.max(0, month - 5), month + 1));
       } catch (e) {
         console.error("Failed to load metrics", e);
       }
@@ -101,7 +91,7 @@ const SuperAdminOverview = () => {
   };
 
   // Animated values
-  const animatedRevenue = useCountUp(metrics.revenue, 1500);
+  const animatedCompleted = useCountUp(metrics.completed, 1500);
   const animatedUsers = useCountUp(metrics.totalUsers, 1500);
   const animatedManagers = useCountUp(metrics.managers, 1500);
   const animatedPersonnel = useCountUp(metrics.personnel, 1500);
@@ -135,17 +125,8 @@ const SuperAdminOverview = () => {
 
         <div className="hero-kpi animate-2" style={{ marginBottom: '48px' }}>
           <div className="kpi-block">
-            <div className="kpi-value">{formatCurrency(animatedRevenue)}</div>
-            <div className="kpi-label">Total Enterprise Value Overseen</div>
-          </div>
-          
-          <div className="hero-graph-container">
-            <div className="hero-graph">
-              <svg viewBox="0 0 200 50">
-                <path d="M 0 40 Q 30 40, 50 25 T 100 30 T 150 15 T 200 5" />
-              </svg>
-              <div className="graph-dot"></div>
-            </div>
+            <div className="kpi-value">{animatedCompleted}</div>
+            <div className="kpi-label">Tickets Completed</div>
           </div>
         </div>
 
@@ -160,9 +141,9 @@ const SuperAdminOverview = () => {
             </div>
             <div className="metric-value">
               {animatedUsers}
-              {metrics.totalUsers === 0 && <span className="metric-empty-badge">System Ready</span>}
+              {metrics.totalUsers === 0 && <span className="metric-empty-badge">None yet</span>}
             </div>
-            <div className="metric-title">Total Enterprise Oversight</div>
+            <div className="metric-title">All Users</div>
           </div>
           
           <div className="metric-card">
@@ -174,9 +155,9 @@ const SuperAdminOverview = () => {
             </div>
             <div className="metric-value">
               {animatedManagers}
-              {metrics.managers === 0 && <span className="metric-empty-badge">Node Idle</span>}
+              {metrics.managers === 0 && <span className="metric-empty-badge">None yet</span>}
             </div>
-            <div className="metric-title">Operational Managers</div>
+            <div className="metric-title">Admins</div>
           </div>
 
           <div className="metric-card">
@@ -188,9 +169,9 @@ const SuperAdminOverview = () => {
             </div>
             <div className="metric-value">
               {animatedPersonnel}
-              {metrics.personnel === 0 && <span className="metric-empty-badge">Awaiting Ops</span>}
+              {metrics.personnel === 0 && <span className="metric-empty-badge">None yet</span>}
             </div>
-            <div className="metric-title">Total Personnel</div>
+            <div className="metric-title">Employees and Partners</div>
           </div>
         </div>
 
@@ -201,7 +182,7 @@ const SuperAdminOverview = () => {
           <div className="panel animate-4">
             <div className="panel-header">
               <div className="panel-title">
-                System Activity & Throughput
+                Tickets Opened by Month
                 <div className="live-indicator"></div>
               </div>
             </div>
@@ -222,13 +203,13 @@ const SuperAdminOverview = () => {
                     ></div>
                     {activeChartIndex === idx && (
                       <div className="chart-tooltip animate-fade">
-                        {col.val}%
+                        {col.count}
                       </div>
                     )}
                   </div>
                   <div className="chart-label">
                     <span>{col.label}</span>
-                    <span className="chart-label-val">{col.val}%</span>
+                    <span className="chart-label-val">{col.count}</span>
                   </div>
                 </div>
               ))}

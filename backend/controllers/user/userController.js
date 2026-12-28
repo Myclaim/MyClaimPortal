@@ -10,6 +10,9 @@ const bcrypt = require('bcryptjs');
 const { sendWelcomeEmail } = require('../../utils/emailService');
 const { createActivityAndNotify } = require('../../utils/activityHelper');
 const mongoose = require('mongoose');
+const { forgetAccount } = require('../../middleware/authMiddleware');
+const { canAccessUser } = require('../../utils/accessScope');
+const asyncHandler = require('../../utils/asyncHandler');
 
 /** Omit password hash from Mongoose documents returned to the client */
 function userToPublicJSON(doc) {
@@ -147,7 +150,6 @@ const getUsers = async (req, res) => {
 // @access  Private/Admin
 const createUser = async (req, res) => {
   try {
-    console.log('=== CREATE USER REQ BODY ===', req.body);
     const { name, username, email, phone, password, role, parent_id, client_id_ref } = req.body;
 
     if (!name || !email || !password) {
@@ -156,9 +158,13 @@ const createUser = async (req, res) => {
 
     const normalizedEmail = email.toLowerCase();
 
-    // Prevent Super Partners from escalating privileges
-    if (req.user.role === 'super_partner' && !['partner', 'client'].includes(role)) {
-      return res.status(403).json({ message: 'Not authorized to create admin-level users.' });
+    // Partners can only add people below them, never admins
+    const mayCreate = { super_partner: ['partner', 'client', 'employee'], partner: ['client', 'employee'] }[req.user.role];
+    if (mayCreate && !mayCreate.includes(role)) {
+      return res.status(403).json({ message: 'You are not allowed to create this type of account.' });
+    }
+    if (mayCreate && parent_id && !(await canAccessUser(req.user, parent_id))) {
+      return res.status(403).json({ message: 'Not authorized to add an account under this user.' });
     }
 
     // Single SuperAdmin validation check
@@ -450,6 +456,14 @@ const updateUser = async (req, res) => {
 
   if (!user) return res.status(404).json({ message: 'User not found' });
 
+  // Only the super admin may change a super admin account or hand out admin rights
+  if (req.user.role !== 'super_admin') {
+    const role = req.body.role;
+    if (user.role === 'super_admin' || (role && role !== user.role && ['admin', 'super_admin', 'superadmin'].includes(role))) {
+      return res.status(403).json({ message: 'Only the Super Admin can do this.' });
+    }
+  }
+
   // Single SuperAdmin validation check when updating role
   if (req.body.role === 'super_admin' || req.body.role === 'superadmin') {
     const superAdminChecks = await Promise.all([
@@ -510,6 +524,7 @@ const updateUser = async (req, res) => {
     type: 'profile_updated'
   });
   bustCache(); // Bust server cache so next read reflects updated user
+  forgetAccount(user._id);
   res.json(userToPublicJSON(user));
 };
 
@@ -550,6 +565,9 @@ const getUserById = async (req, res) => {
       }
     }
 
+    if (user && !(await canAccessUser(req.user, user._id))) {
+      return res.status(403).json({ message: 'Not authorized to view this user' });
+    }
     if (user) {
       res.json(userToPublicJSON(user));
     } else {
@@ -685,6 +703,7 @@ const deleteUser = async (req, res) => {
 
     await user.deleteOne();
     bustCache();
+    forgetAccount(user._id);
     await Activity.create({
       action: `User ${user.name} (${user.role}) deleted from ${sourceModel} collection`,
       user: req.user._id,
@@ -816,6 +835,39 @@ const updateClientProfile = async (req, res) => {
   }
 };
 
+// @desc    Any logged-in person: change own name, phone or password
+// @route   PATCH /api/users/me/account
+const updateOwnAccount = async (req, res) => {
+  try {
+    const { name, phone, currentPassword, newPassword } = req.body;
+    let account = null;
+    for (const Model of [Admin, Partner, Client, Employee, User]) {
+      account = await Model.findById(req.user._id);
+      if (account) break;
+    }
+    if (!account) return res.status(404).json({ message: 'Account not found' });
+
+    if (newPassword !== undefined) {
+      if (typeof newPassword !== 'string' || newPassword.length < 6) {
+        return res.status(400).json({ message: 'The new password must have at least 6 characters.' });
+      }
+      if (!currentPassword || !(await bcrypt.compare(String(currentPassword), account.password))) {
+        return res.status(400).json({ message: 'The current password is not correct.' });
+      }
+      account.password = await bcrypt.hash(newPassword, 10);
+    }
+    if (typeof name === 'string' && name.trim()) account.name = name.trim();
+    if (typeof phone === 'string') account.phone = phone.trim();
+
+    await account.save();
+    bustCache();
+    forgetAccount(account._id);
+    res.json({ name: account.name, phone: account.phone });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 const getClientProfile = async (req, res) => {
   try {
     if (req.user.role !== 'client') {
@@ -839,9 +891,8 @@ const addFamilyMember = async (req, res) => {
     }
     const { name, relationWithHolder, phone, email, dob, aadharNo, panNo } = req.body;
 
-    // Security check: Clients can only modify their own family members
-    if (req.user.role === 'client' && req.user._id.toString() !== targetId.toString()) {
-      return res.status(403).json({ message: 'Not authorized to modify another user\'s family tree' });
+    if (!(await canAccessUser(req.user, targetId))) {
+      return res.status(403).json({ message: "Not authorized to modify another user's family tree" });
     }
 
     let user = await Admin.findById(targetId);
@@ -891,8 +942,7 @@ const updateFamilyMember = async (req, res) => {
     const { id, memberId } = req.params;
     const { name, relationWithHolder, phone, email, dob, aadharNo, panNo } = req.body;
 
-    // Security check: Clients can only modify their own family members
-    if (req.user.role === 'client' && req.user._id.toString() !== id.toString()) {
+    if (!(await canAccessUser(req.user, id))) {
       return res.status(403).json({ message: "Not authorized to modify another user's family tree" });
     }
 
@@ -947,6 +997,7 @@ const addClientFolder = async (req, res) => {
     }
 
     // Find the user across all models (legacy architecture)
+    if (!(await canAccessUser(req.user, req.params.id))) return res.status(403).json({ message: 'Not authorized for this client' });
     let client = await Admin.findById(req.params.id);
     if (!client) client = await Partner.findById(req.params.id);
     if (!client) client = await Client.findById(req.params.id);
@@ -977,6 +1028,7 @@ const renameClientFolder = async (req, res) => {
     const { oldName, newName } = req.body;
     if (!oldName || !newName) return res.status(400).json({ message: 'Both old and new folder names are required' });
 
+    if (!(await canAccessUser(req.user, req.params.id))) return res.status(403).json({ message: 'Not authorized for this client' });
     let client = await Admin.findById(req.params.id);
     if (!client) client = await Partner.findById(req.params.id);
     if (!client) client = await Client.findById(req.params.id);
@@ -1014,6 +1066,7 @@ const deleteClientFolder = async (req, res) => {
   try {
     const { folderName } = req.params;
 
+    if (!(await canAccessUser(req.user, req.params.id))) return res.status(403).json({ message: 'Not authorized for this client' });
     let client = await Admin.findById(req.params.id);
     if (!client) client = await Partner.findById(req.params.id);
     if (!client) client = await Client.findById(req.params.id);
@@ -1044,13 +1097,13 @@ module.exports = {
   getUsers,
   createUser,
   enrolClient,
-  updateUser,
+  updateUser: asyncHandler(updateUser),
   getUserById,
   deleteUser,
   uploadKycDocs,
   getEmployeeProfile,
   updateEmployeeProfile,
-  getClientProfile,
+  getClientProfile, updateOwnAccount,
   updateClientProfile,
   addFamilyMember,
   updateFamilyMember,

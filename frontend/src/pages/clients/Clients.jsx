@@ -895,11 +895,6 @@ const Clients = () => {
                   Status: {statusFilter} <X size={13} style={{ cursor: 'pointer' }} onClick={() => setStatusFilter('all')} />
                 </span>
               )}
-              {departmentFilter !== 'all' && (
-                <span style={{ background: 'rgba(59,130,246,0.15)', color: '#3B82F6', padding: '3px 10px', borderRadius: 14, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  Dept: {departmentFilter} <X size={13} style={{ cursor: 'pointer' }} onClick={() => setDepartmentFilter('all')} />
-                </span>
-              )}
               <button onClick={resetAllFilters} style={{ background: 'none', border: 'none', color: '#94A3B8', fontSize: 12, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
                 Clear All
               </button>

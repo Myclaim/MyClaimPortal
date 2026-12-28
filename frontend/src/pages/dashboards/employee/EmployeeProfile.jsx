@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { SERVER_URL } from '../../../services/serverUrl';
 import {
   User, Mail, Phone, Briefcase, Key, Shield, Calendar, Activity,
   Camera, Loader2, CheckCircle2, AlertTriangle, Ticket, CheckSquare, Clock
@@ -91,7 +92,7 @@ const EmployeeProfile = () => {
       setStats(statsRes.data);
       setFormData(prev => ({ ...prev, email: p.email || '', phone: p.phone || '' }));
       if (p.profilePicture) {
-        setAvatarPreview(`https://myclaimportal.onrender.com${p.profilePicture}`);
+        setAvatarPreview(`${SERVER_URL}${p.profilePicture}`);
       }
     } catch (err) {
       console.error('Error fetching profile:', err);
@@ -152,7 +153,7 @@ const EmployeeProfile = () => {
       
       setProfile(data);
       if (data.profilePicture) {
-        setAvatarPreview(`https://myclaimportal.onrender.com${data.profilePicture}`);
+        setAvatarPreview(`${SERVER_URL}${data.profilePicture}`);
       }
       
       // Clear password fields on success

@@ -23,6 +23,7 @@ const ticketSchema = mongoose.Schema(
     folio: { type: String, default: 'N/A' },
     isin: { type: String, default: 'N/A' },
     estValue: { type: String, default: 'N/A' },
+    holders: { type: String, default: '' },
     stages: [
       {
         name: { type: String },

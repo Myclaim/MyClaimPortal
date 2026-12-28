@@ -2,6 +2,7 @@ const express = require('express');
 const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db');
+const privateFiles = require('./utils/privateFiles');
 
 // Load env vars
 dotenv.config();
@@ -19,7 +20,9 @@ const app = express();
 app.use('/api/site-content/admin', express.json({ limit: '3mb' }));
 app.use(express.json());
 app.use(cors());
-app.use('/uploads', require('express').static(require('path').join(__dirname, 'uploads')));
+app.set('json replacer', privateFiles.jsonReplacer);
+app.use(privateFiles.unsignBody);
+app.use('/uploads', privateFiles.serveFiles(require('path').join(__dirname, 'uploads')));
 
 
 // Routes
@@ -58,6 +61,16 @@ app.get('/', (req, res) => {
   res.send('API is running...');
 });
 
+// Errors from any route (bad id, duplicate email, wrong file type, file too large ...)
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  let status = err.status || err.statusCode || 500;
+  if (['CastError', 'ValidationError', 'MulterError'].includes(err.name) || err.code === 11000) status = 400;
+  if (status >= 500) console.error('[API]', req.method, req.path, err);
+  const message = err.code === 11000 ? 'This value is already in use by another account.' : err.message;
+  res.status(status).json({ message: message || 'Server error' });
+});
+
 const PORT = process.env.PORT || 5005;
 
 const server = app.listen(PORT, '0.0.0.0', () => {
@@ -72,6 +85,8 @@ const io = new Server(server, {
     methods: ['GET', 'POST', 'PATCH', 'DELETE']
   }
 });
+
+require('./utils/liveUpdates')(io);
 
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id}`);

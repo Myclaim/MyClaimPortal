@@ -1,3 +1,4 @@
+const attachPeople = require('../../utils/attachPeople');
 const Claim = require('../../models/Claim');
 const Document = require('../../models/Document');
 const Employee = require('../../models/employee/Employee');
@@ -112,8 +113,8 @@ const getEmployeeWorkload = async (req, res) => {
 // GET /api/employees/tasks
 const getEmployeeTasks = async (req, res) => {
   try {
-    const tickets = await Ticket.find({ assignedTo: { $exists: true } }).populate('assignedTo', 'name email');
-    res.json(tickets);
+    const tickets = await Ticket.find({ assignedTo: { $exists: true } }).lean();
+    res.json(await attachPeople(tickets, ['assignedTo']));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -145,7 +146,7 @@ const getEmployeePerformance = async (req, res) => {
 // GET /api/partners
 const getPartnersList = async (req, res) => {
   try {
-    const partners = await Partner.find({});
+    const partners = await Partner.find({}).select('-password');
     res.json(partners);
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import api from '../../services/api';
-import { io } from 'socket.io-client';
-import { SOCKET_URL } from '../../hooks/useSocket';
+import { connectSocket } from '../../hooks/useSocket';
 import { 
   Briefcase, Search, FileText, Download, Plus, Filter, 
   ChevronDown, MoreHorizontal, Eye, Clock, CheckCircle2, 
@@ -50,7 +49,7 @@ const Tickets = () => {
 
   useEffect(() => {
     load();
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
     
     socket.on('ticket_created', (newTicket) => {
       setTickets(prev => [newTicket, ...prev.filter(t => t._id !== newTicket._id)]);

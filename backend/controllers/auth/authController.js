@@ -6,9 +6,10 @@ const User = require('../../models/User'); // Keep for backward compat
 
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { isBlocked } = require('../../middleware/authMiddleware');
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'secret123', {
+  return jwt.sign({ id }, require('../../config/jwtSecret')(), {
     expiresIn: '30d',
   });
 };
@@ -40,6 +41,9 @@ const authUser = async (req, res) => {
   if (!user) user = await User.findOne(emailQuery); // Fallback to original
 
   if (user && (await bcrypt.compare(password, user.password))) {
+    if (isBlocked(user)) {
+      return res.status(403).json({ message: 'This account is inactive. Please contact the admin.' });
+    }
     const Activity = require('../../models/Activity');
     await Activity.create({
       action: `User ${user.name || email} logged in`,

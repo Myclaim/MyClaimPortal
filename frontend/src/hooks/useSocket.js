@@ -1,22 +1,14 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import { SERVER_URL } from '../services/serverUrl';
 
-export const getSocketUrl = () => {
-  if (import.meta.env.VITE_API_URL) {
-    try {
-      const url = new URL(import.meta.env.VITE_API_URL);
-      return url.origin;
-    } catch (e) {
-      return import.meta.env.VITE_API_URL;
-    }
-  }
-  if (import.meta.env.DEV) {
-    return 'http://localhost:5005';
-  }
-  return 'https://myclaimportal.onrender.com';
-};
-
-export const SOCKET_URL = getSocketUrl();
+// The server only accepts logged-in connections. The token is read on every
+// (re)connect, so a new login is picked up.
+export const connectSocket = (options = {}) => io(SERVER_URL, {
+  transports: ['websocket', 'polling'],
+  auth: (cb) => cb({ token: localStorage.getItem('token') }),
+  ...options,
+});
 
 let socketInstance = null;
 
@@ -26,10 +18,9 @@ export const useSocket = () => {
 
   useEffect(() => {
     if (!socketInstance) {
-      socketInstance = io(SOCKET_URL, {
+      socketInstance = connectSocket({
         reconnectionAttempts: 10,
-        reconnectionDelay: 1000,
-        transports: ['websocket', 'polling']
+        reconnectionDelay: 1000
       });
     }
 

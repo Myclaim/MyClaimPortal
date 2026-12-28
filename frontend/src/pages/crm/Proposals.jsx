@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { API_URL } from '../../services/serverUrl';
 import { Download, Plus, CheckCircle2, FileVideo, Eye, Edit2, Search, X, Loader, ActivitySquare, Ban, Paperclip } from 'lucide-react';
 import axios from 'axios';
 import useAuth from '../../hooks/useAuth';
 
-const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5005/api' : 'https://myclaimportal.onrender.com/api');
+const API = API_URL;
 
 // Module-level SWR cache — persists across navigations
 let _proposalsCache = null;
@@ -244,9 +245,9 @@ const Proposals = () => {
 
   const proposalsData = realProposals.map((p, index) => ({
     mongoId: p._id,
-    id: `PR-${parseInt(String(u._id).substring(0,8), 16)}`,
+    id: `PR-${parseInt(String(p._id).substring(0,8), 16)}`,
     clientName: p.clientName,
-    initials: p.clientName.substring(0, 2).toUpperCase(),
+    initials: (p.clientName || '?').substring(0, 2).toUpperCase(),
     avatarBg: p.status === 'Converted' ? '#10b981' : (p.status === 'Active' ? '#166534' : '#8b5cf6'),
     serviceRequest: p.serviceRequest,
     category: p.category || 'New Business',

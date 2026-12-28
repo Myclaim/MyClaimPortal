@@ -18,15 +18,6 @@ import { useSocket } from '../../hooks/useSocket';
 
 // ─── STATIC MARKET & CATEGORY DATA ───────────────────────────────────────────────
 
-const MARKET_TICKER = [
-  { symbol: 'NIFTY 50', value: '24,842.10', change: '+184.20', pct: '+0.75%', isUp: true },
-  { symbol: 'SENSEX', value: '81,450.60', change: '+520.40', pct: '+0.64%', isUp: true },
-  { symbol: 'BANK NIFTY', value: '51,920.30', change: '+610.10', pct: '+1.19%', isUp: true },
-  { symbol: 'INDIA VIX', value: '12.85', change: '-0.45', pct: '-3.38%', isUp: false },
-  { symbol: 'GOLD (10g)', value: '₹72,450', change: '+210', pct: '+0.29%', isUp: true },
-  { symbol: 'USD/INR', value: '83.72', change: '-0.04', pct: '-0.05%', isUp: false }
-];
-
 const INITIAL_MUTUAL_FUNDS = [
   {
     id: 'mf-1',
@@ -162,31 +153,6 @@ const FIXED_DEPOSITS_DATA = [
   { bank: 'HDFC Bank FD', rate: '7.75% p.a.', maxTenure: '55 Months', minAmt: '10000', rating: 'DICGC Insured up to 5L', safety: 'Sovereign Bank' }
 ];
 
-const INITIAL_CLIENTS_ROSTER = [
-  { id: 'cl-101', clientName: 'Rajesh Kumar Verma', pan: 'ABCDE1234F', kyc: 'Verified', riskProfile: 'Aggressive', aum: 4250000, sipAmount: 35000, goalsCount: 3, phone: '+91 98765 43210', email: 'rajesh.verma@gmail.com' },
-  { id: 'cl-102', clientName: 'Sunita Mehra', pan: 'BKWPS9876K', kyc: 'Verified', riskProfile: 'Moderate', aum: 2810000, sipAmount: 20000, goalsCount: 2, phone: '+91 98123 45678', email: 'sunita.mehra@yahoo.com' },
-  { id: 'cl-103', clientName: 'Dr. Ananya Roy', pan: 'CLPRT5432M', kyc: 'Verified', riskProfile: 'Aggressive', aum: 8500000, sipAmount: 75000, goalsCount: 4, phone: '+91 99887 76655', email: 'ananya.roy@aiims.edu' },
-  { id: 'cl-104', clientName: 'Vikramaditya Singhania', pan: 'DXPKL8765P', kyc: 'Pending Verification', riskProfile: 'Conservative', aum: 14500000, sipAmount: 120000, goalsCount: 5, phone: '+91 97654 32109', email: 'vikram.singhania@group.com' }
-];
-
-const AUM_GRAPH_DATA = [
-  { month: 'Jan', aum: 84.5, sips: 24.2 },
-  { month: 'Feb', aum: 90.2, sips: 26.5 },
-  { month: 'Mar', aum: 96.8, sips: 29.1 },
-  { month: 'Apr', aum: 104.2, sips: 32.4 },
-  { month: 'May', aum: 112.5, sips: 35.8 },
-  { month: 'Jun', aum: 119.8, sips: 38.2 },
-  { month: 'Jul', aum: 128.4, sips: 42.5 }
-];
-
-const ASSET_ALLOC_DATA = [
-  { name: 'Equity Mutual Funds', value: 45, color: '#22c55e' },
-  { name: 'Fixed Deposits & Debt', value: 25, color: '#3b82f6' },
-  { name: 'Direct Stocks', value: 15, color: '#a855f7' },
-  { name: 'Insurance & Health', value: 10, color: '#f59e0b' },
-  { name: 'Pre-IPO & SIF', value: 5, color: '#ec4899' }
-];
-
 // ─── MAIN COMPONENT ──────────────────────────────────────────────────────────
 
 export default function WealthManagementStore() {
@@ -223,7 +189,7 @@ export default function WealthManagementStore() {
   const [loading, setLoading] = useState(true);
   const [mutualFunds, setMutualFunds] = useState(INITIAL_MUTUAL_FUNDS);
   const [stocksWatchlist, setStocksWatchlist] = useState(INITIAL_STOCKS);
-  const [clientsRoster, setClientsRoster] = useState(INITIAL_CLIENTS_ROSTER);
+  const [clientsRoster, setClientsRoster] = useState([]);
   const [proposals, setProposals] = useState([]);
 
   // Dynamic computed stats
@@ -233,9 +199,7 @@ export default function WealthManagementStore() {
     return {
       totalAum: `₹${(totalAumVal / 10000000).toFixed(2)} Cr`,
       totalClients: clientsRoster.length,
-      monthlySip: `₹${(totalSipVal / 100000).toFixed(1)} Lakhs`,
-      fdValue: '₹14.5 Cr',
-      insurancePremium: '₹18.2 Lakhs'
+      monthlySip: `₹${(totalSipVal / 100000).toFixed(1)} Lakhs`
     };
   }, [clientsRoster]);
 
@@ -499,44 +463,6 @@ export default function WealthManagementStore() {
       fontFamily: "'Inter', sans-serif",
       paddingBottom: '60px'
     }}>
-      {/* ── LIVE MARKET TICKER STRIP ── */}
-      <div style={{
-        background: '#090d16',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-        padding: '8px 24px',
-        fontSize: '12px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '24px',
-        overflowX: 'auto',
-        whiteSpace: 'nowrap'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#22c55e', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          <Activity size={14} /> LIVE MARKET
-        </div>
-        <div style={{ display: 'flex', gap: '28px', flex: 1 }}>
-          {MARKET_TICKER.map((m, idx) => (
-            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{m.symbol}</span>
-              <span style={{ fontWeight: 800 }}>{m.value}</span>
-              <span style={{
-                color: m.isUp ? '#22c55e' : '#ef4444',
-                fontWeight: 700,
-                fontSize: '11px',
-                background: m.isUp ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                padding: '1px 6px',
-                borderRadius: '4px'
-              }}>
-                {m.change} ({m.pct})
-              </span>
-            </div>
-          ))}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#22c55e', fontWeight: 700 }}>
-          <DatabaseStatusIndicator connected={!loading} /> DATABASE LIVE
-        </div>
-      </div>
-
       {/* ── HERO BANNER ── */}
       <div style={{
         padding: '32px 32px 24px',
@@ -588,11 +514,9 @@ export default function WealthManagementStore() {
         {/* Executive KPI Strip */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
           {[
-            { label: 'Total AUM', val: stats.totalAum, sub: '↑ Live MongoDB', icon: DollarSign, color: '#22c55e' },
-            { label: 'Active Clients', val: stats.totalClients, sub: 'Roster Active', icon: Users, color: '#3b82f6' },
-            { label: 'Monthly SIP', val: stats.monthlySip, sub: 'Live Commitments', icon: RefreshCw, color: '#a855f7' },
-            { label: 'Fixed Deposits', val: stats.fdValue, sub: 'Avg 8.9% Return', icon: Landmark, color: '#f59e0b' },
-            { label: 'Insurance Premium', val: stats.insurancePremium, sub: '98% Renewal Rate', icon: Shield, color: '#ec4899' }
+            { label: 'Total AUM', val: stats.totalAum, sub: 'All wealth clients', icon: DollarSign, color: '#22c55e' },
+            { label: 'Active Clients', val: stats.totalClients, sub: 'In the client list', icon: Users, color: '#3b82f6' },
+            { label: 'Monthly SIP', val: stats.monthlySip, sub: 'Total of all clients', icon: RefreshCw, color: '#a855f7' }
           ].map((kpi, i) => (
             <div key={i} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px 18px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -666,135 +590,37 @@ export default function WealthManagementStore() {
         {activeTab === 'dashboard' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
             
-            {/* Top Row: AUM Growth & Asset Allocation */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px' }}>
-              
-              {/* AUM Growth Chart */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#fff' }}>AUM & Monthly SIP Trajectory</h3>
-                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>Historical portfolio growth in ₹ Crores</p>
-                  </div>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#22c55e', background: 'rgba(34, 197, 94, 0.1)', padding: '4px 10px', borderRadius: '6px' }}>
-                    +51.9% YTD
-                  </span>
-                </div>
-                <div style={{ width: '100%', height: 260 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={AUM_GRAPH_DATA}>
-                      <defs>
-                        <linearGradient id="aumGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#22c55e" stopOpacity={0.4}/>
-                          <stop offset="95%" stopColor="#22c55e" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <XAxis dataKey="month" stroke="var(--text-muted)" fontSize={11} />
-                      <YAxis stroke="var(--text-muted)" fontSize={11} />
-                      <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid var(--border)', borderRadius: '10px' }} />
-                      <Area type="monotone" dataKey="aum" stroke="#22c55e" strokeWidth={3} fillOpacity={1} fill="url(#aumGrad)" name="AUM (₹ Cr)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Asset Allocation Pie */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
-                <div style={{ marginBottom: '20px' }}>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#fff' }}>Overall Asset Allocation</h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>Distribution across client portfolios</p>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                  <div style={{ width: 180, height: 180 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RePieChart>
-                        <Pie data={ASSET_ALLOC_DATA} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={4}>
-                          {ASSET_ALLOC_DATA.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                      </RePieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {ASSET_ALLOC_DATA.map((item, idx) => (
-                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <div style={{ width: 10, height: 10, borderRadius: '50%', background: item.color }} />
-                          <span style={{ color: 'var(--text)', fontWeight: 600 }}>{item.name}</span>
-                        </div>
-                        <span style={{ fontWeight: 800, color: '#fff' }}>{item.value}%</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Second Row: Upcoming SIP Due & Notifications */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px' }}>
-              
-              {/* Upcoming SIP Due */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#fff' }}>Upcoming SIP Dues (Next 7 Days)</h3>
-                  <Clock size={16} color="var(--text-muted)" />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {[
-                    { client: 'Rajesh Kumar Verma', fund: 'Quant Small Cap Fund', amount: '₹15,000', date: '05 Aug 2026', status: 'Auto-Debit Ready' },
-                    { client: 'Dr. Ananya Roy', fund: 'Parag Parikh Flexi Cap', amount: '₹25,000', date: '07 Aug 2026', status: 'Auto-Debit Ready' },
-                    { client: 'Sunita Mehra', fund: 'HDFC Mid-Cap Fund', amount: '₹10,000', date: '08 Aug 2026', status: 'Mandate Approval' }
-                  ].map((sip, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+              {[
+                {
+                  title: 'Latest Proposals',
+                  empty: 'No proposals yet.',
+                  rows: proposals.slice(0, 5).map(p => ({ id: p._id || p.proposalId, main: p.clientName, sub: p.scheme, value: p.amount, note: p.status }))
+                },
+                {
+                  title: 'KYC Not Verified',
+                  empty: 'No client is waiting for KYC.',
+                  rows: clientsRoster.filter(c => c.kyc !== 'Verified').slice(0, 5).map(c => ({ id: c._id || c.id, main: c.clientName, sub: c.phone, value: '', note: c.kyc }))
+                }
+              ].map(box => (
+                <div key={box.title} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
+                  <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 800, color: 'var(--text)' }}>{box.title}</h3>
+                  {box.rows.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>{box.empty}</p>}
+                  {box.rows.map(row => (
+                    <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
                       <div>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff' }}>{sip.client}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{sip.fund} • {sip.date}</div>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text)' }}>{row.main}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{row.sub}</div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 800, color: '#22c55e' }}>{sip.amount}</div>
-                        <span style={{ fontSize: '10px', color: '#3b82f6', fontWeight: 700 }}>{sip.status}</span>
+                        <div style={{ fontSize: '14px', fontWeight: 800, color: '#22c55e' }}>{row.value}</div>
+                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{row.note}</span>
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
-
-              {/* Action Notifications */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#fff' }}>Advisor Action Alerts</h3>
-                  <Zap size={16} color="#f59e0b" />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {[
-                    { title: 'Proposal Accepted by Dr. Ananya Roy', time: '10 mins ago', type: 'success', desc: 'Wealth Creation Basket worth ₹75,000/mo SIP' },
-                    { title: 'KYC Pending Verification', time: '2 hours ago', type: 'warning', desc: 'Vikramaditya Singhania uploaded Aadhaar & PAN' },
-                    { title: 'Health Insurance Renewal Due', time: '1 day ago', type: 'info', desc: 'Rajesh Verma Star Health policy expires in 12 days' }
-                  ].map((notif, i) => (
-                    <div key={i} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                      <div style={{
-                        width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
-                        background: notif.type === 'success' ? 'rgba(34, 197, 94, 0.15)' : notif.type === 'warning' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                        color: notif.type === 'success' ? '#22c55e' : notif.type === 'warning' ? '#f59e0b' : '#3b82f6',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                      }}>
-                        <CheckCircle2 size={16} />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: '#fff' }}>
-                          <span>{notif.title}</span>
-                          <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{notif.time}</span>
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{notif.desc}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
+              ))}
             </div>
-
           </div>
         )}
 
@@ -1958,12 +1784,3 @@ export default function WealthManagementStore() {
   );
 }
 
-function DatabaseStatusIndicator({ connected }) {
-  return (
-    <div style={{
-      width: 8, height: 8, borderRadius: '50%',
-      background: connected ? '#22c55e' : '#f59e0b',
-      boxShadow: connected ? '0 0 8px #22c55e' : 'none'
-    }} />
-  );
-}

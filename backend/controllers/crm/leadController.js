@@ -5,6 +5,8 @@ const Admin = require('../../models/admin/Admin');
 const Partner = require('../../models/partner/Partner');
 const User = require('../../models/User');
 const bcrypt = require('bcryptjs');
+const { canAccessLead } = require('../../utils/accessScope');
+const { resolveHierarchyRecipients } = require('../../utils/activityHelper');
 const { bustCache: bustUserCache } = require('../user/userController');
 
 // ─────────────────────────────────────────────
@@ -164,6 +166,7 @@ const updateLead = async (req, res) => {
     ];
     const lead = await Lead.findById(req.params.id);
     if (!lead) return res.status(404).json({ message: 'Lead not found' });
+    if (!(await canAccessLead(req.user, lead))) return res.status(403).json({ message: 'Not authorized for this lead' });
     fields.forEach(f => { if (req.body[f] !== undefined) lead[f] = req.body[f]; });
     await handleLeadConversion(lead, req.body.password);
     await lead.save();
@@ -204,7 +207,7 @@ const createPublicLead = async (req, res) => {
     // Attempt to link to default admin
     let sourceUserId = null;
     try {
-      const defaultAdmin = await User.findOne({ role: { $in: ['super_admin', 'superadmin', 'admin'] } }).select('_id');
+      const defaultAdmin = await Admin.findOne({ role: 'super_admin' }).select('_id');
       if (defaultAdmin) sourceUserId = defaultAdmin._id;
     } catch (_) {}
 
@@ -229,9 +232,10 @@ const createPublicLead = async (req, res) => {
 
     // Create Notification for Admins
     try {
-      const admins = await User.find({ role: { $in: ['admin', 'superadmin', 'super_admin'] } });
-      const notifs = admins.map(adm => ({
-        userId: adm._id,
+      const adminIds = await resolveHierarchyRecipients(null);
+      const notifs = adminIds.map(id => ({
+        user: id,
+        userId: id,
         title: '📱 New Claim Check Lead',
         message: `${finalName} (${finalPhone}) submitted a claim verification inquiry from the landing page.`,
         type: 'lead',

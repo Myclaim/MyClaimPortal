@@ -1,6 +1,6 @@
 import axios from 'axios';
+import { API_URL } from './serverUrl';
 
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5005/api' : 'https://myclaimportal.onrender.com/api');
 
 const api = axios.create({
   baseURL: API_URL,
@@ -17,7 +17,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    // A wrong password also answers 401: that one belongs to the login form
+    const isLogin = error.config?.url?.includes('/auth/login');
+    if (error.response?.status === 401 && !isLogin) {
       // Clear storage and redirect to login if unauthorized
       localStorage.removeItem('token');
       localStorage.removeItem('user');

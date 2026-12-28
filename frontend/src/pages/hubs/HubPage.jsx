@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { SERVER_URL } from '../../services/serverUrl';
+import api from '../../services/api';
 import { Plus, Eye, Edit2, ChevronDown, ChevronRight, X, Info } from 'lucide-react';
-import { io } from 'socket.io-client';
-import { SOCKET_URL } from '../../hooks/useSocket';
+import { connectSocket } from '../../hooks/useSocket';
 
 const KanbanBoard = ({ vertical, tasks, onDropTask }) => {
   const columns = ['Open', 'In Progress', 'Waiting Client', 'Blocked', 'Completed'];
@@ -93,57 +94,55 @@ const HubPage = ({ title, vertical, subtitle }) => {
   
   const [availableServices, setAvailableServices] = useState([]);
   
-  // Load services, now fetching real-time data for Service Hub
+  // Services for the "add" form: store items come from Pre-IPO, the rest from the department lists
   useEffect(() => {
-    const loadServices = async () => {
-      if (vertical === 'service') {
-        try {
-          const token = localStorage.getItem('token');
-          const res = await fetch('https://myclaimportal.onrender.com/api/services', {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setAvailableServices(data);
-            return;
-          }
-          console.error('Failed to fetch services, falling back to local storage');
-        } catch (err) {
-          console.error('Error fetching services:', err);
-        }
-      }
-      // Fallback to local storage for other verticals or on error
-      let storageKey = 'claimServices';
-      if (vertical === 'service') storageKey = 'serviceServices';
-      if (vertical === 'store') storageKey = 'storeServices';
-      if (vertical !== 'support') {
-        const raw = JSON.parse(localStorage.getItem(storageKey)) || [];
-        setAvailableServices(raw.filter(s => s.status));
-      }
-    };
-    loadServices();
-  
-    const handleStorageChange = (e) => {
-      const keys = ['claimServices', 'serviceServices', 'storeServices'];
-      if (keys.includes(e.key)) {
-        loadServices();
-      }
-    };
-  
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    if (vertical === 'support') { setAvailableServices([]); return; }
+    api.get(vertical === 'store' ? '/pre-ipo' : `/department-services?type=${vertical}`)
+      .then(({ data }) => setAvailableServices(data.filter(s => s.status !== false)))
+      .catch(err => console.error('Failed to fetch services:', err));
   }, [vertical]);
-  
-// Services table JSX moved to proper location
+
+  // Real clients and staff for the "add" form
+  const [clients, setClients] = useState([]);
+  const [staff, setStaff] = useState([]);
+  useEffect(() => {
+    if (!isAddMainTopicOpen) return;
+    Promise.all([api.get('/users'), api.get('/users?role=client')])
+      .then(([all, onlyClients]) => {
+        const everyone = [...new Map([...all.data, ...onlyClients.data].map(u => [u._id, u])).values()];
+        setClients(everyone.filter(u => u.role === 'client'));
+        setStaff(everyone.filter(u => ['employee', 'admin', 'super_admin'].includes(u.role)));
+      })
+      .catch(err => console.error('Failed to fetch people:', err));
+  }, [isAddMainTopicOpen]);
+
+  const HUB_NAME = { claim: 'Claim Hub', service: 'Service Hub', store: 'Store Hub', support: 'Support Hub' }[vertical];
+  const emptyTopic = { subject: '', clientId: '', companyName: '', service: '', assignedTo: '', priority: 'medium' };
+  const [newTopic, setNewTopic] = useState(emptyTopic);
+  const [topicError, setTopicError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const setTopic = (field) => (e) => setNewTopic(t => ({ ...t, [field]: e.target.value }));
+  const closeAdd = () => { setIsAddMainTopicOpen(false); setNewTopic(emptyTopic); setTopicError(''); };
+
+  const handleCreateTopic = async () => {
+    if (!newTopic.clientId || !newTopic.service.trim()) {
+      setTopicError('Please choose the client and the service.');
+      return;
+    }
+    setBusy(true);
+    setTopicError('');
+    try {
+      await api.post('/tickets', { ...newTopic, assignedTo: newTopic.assignedTo || undefined, hubType: HUB_NAME });
+      closeAdd();
+      fetchTickets();
+    } catch (err) {
+      setTopicError(err.response?.data?.message || 'Could not create it. Please try again.');
+    } finally { setBusy(false); }
+  };
 
   const fetchTickets = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch('https://myclaimportal.onrender.com/api/tickets', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!res.ok) return;
-      const data = await res.json();
+      const { data } = await api.get('/tickets');
       
       let hubName = 'Claim Hub';
       if (vertical === 'service') hubName = 'Service Hub';
@@ -179,6 +178,8 @@ const HubPage = ({ title, vertical, subtitle }) => {
             admin: t.assignedTo ? t.assignedTo.name : 'Unassigned',
             priority: t.priority === 'urgent' ? 'High' : t.priority === 'high' ? 'High' : t.priority === 'medium' ? 'Medium' : 'Low',
             checked: t.status === 'completed',
+            ticketNo: t.ticketNo,
+            createdAt: t.createdAt,
             raw: t
           });
           grouped[topicName].tasksCount++;
@@ -196,7 +197,7 @@ const HubPage = ({ title, vertical, subtitle }) => {
 
   useEffect(() => {
     fetchTickets();
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
     socket.on('ticket_created', fetchTickets);
     socket.on('ticket_updated', fetchTickets);
     socket.on('ticket_comment', fetchTickets);
@@ -208,22 +209,16 @@ const HubPage = ({ title, vertical, subtitle }) => {
 
   const updateTicketInBackend = async (ticketId, status) => {
     try {
-      const token = localStorage.getItem('token');
       let backendStatus = 'active';
       if (status === 'In Progress') backendStatus = 'in_process';
       if (status === 'Completed') backendStatus = 'completed';
       if (status === 'Blocked' || status === 'Waiting Client') backendStatus = 'closed'; // Fallback mapping
       
-      await fetch(`https://myclaimportal.onrender.com/api/tickets/${ticketId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ status: backendStatus })
-      });
+      await api.patch(`/tickets/${ticketId}/status`, { status: backendStatus });
     } catch (error) {
       console.error('Error updating ticket:', error);
+      alert(error.response?.data?.message || 'The status could not be saved.');
+      fetchTickets();
     }
   };
 
@@ -269,50 +264,54 @@ const HubPage = ({ title, vertical, subtitle }) => {
     });
   };
 
+  // After a change, show the fresh ticket in the open side panel
+  const refreshDetail = async (id) => {
+    const { data } = await api.get(`/tickets/${id}`);
+    setSelectedTaskDetail(d => (d && d.id === id ? { ...d, raw: data.ticket } : d));
+    fetchTickets();
+  };
+  const showError = (err) => alert(err.response?.data?.message || 'That did not work. Please try again.');
+
   const handleAddComment = async () => {
     if (!newComment.trim() || !selectedTaskDetail) return;
     try {
-      const token = localStorage.getItem('token');
-      await fetch(`https://myclaimportal.onrender.com/api/tickets/${selectedTaskDetail.id}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ text: newComment })
-      });
+      await api.post(`/tickets/${selectedTaskDetail.id}/comments`, { text: newComment });
       setNewComment('');
-      fetchTickets(); // refresh to get new comment
-    } catch (e) { console.error(e); }
+      await refreshDetail(selectedTaskDetail.id);
+    } catch (err) { showError(err); }
   };
 
   const handleEscalate = async () => {
     if (!selectedTaskDetail) return;
     try {
-      const token = localStorage.getItem('token');
-      await fetch(`https://myclaimportal.onrender.com/api/tickets/${selectedTaskDetail.id}/escalate`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({})
-      });
+      await api.patch(`/tickets/${selectedTaskDetail.id}/escalate`, {});
+      await refreshDetail(selectedTaskDetail.id);
       alert('Ticket escalated successfully.');
-      fetchTickets();
-    } catch (e) { console.error(e); }
+    } catch (err) { showError(err); }
   };
 
   const handleFileUpload = async (e) => {
     if (!e.target.files || e.target.files.length === 0 || !selectedTaskDetail) return;
-    const token = localStorage.getItem('token');
     const formData = new FormData();
-    for (let i = 0; i < e.target.files.length; i++) {
-      formData.append('files', e.target.files[i]);
-    }
+    for (const file of e.target.files) formData.append('files', file);
     try {
-      await fetch(`https://myclaimportal.onrender.com/api/tickets/${selectedTaskDetail.id}/attachments`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        body: formData
-      });
+      await api.post(`/tickets/${selectedTaskDetail.id}/attachments`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      await refreshDetail(selectedTaskDetail.id);
       alert('Attachment(s) uploaded successfully.');
-      fetchTickets();
-    } catch (err) { console.error(err); }
+    } catch (err) { showError(err); }
+  };
+
+  const handleSaveDetail = async () => {
+    const { id, edits } = selectedTaskDetail;
+    try {
+      if (edits) await api.patch(`/tickets/${id}`, edits);
+      setSelectedTaskDetail(null);
+      if (edits) fetchTickets();
+    } catch (err) { showError(err); }
+  };
+  const editDetail = (field) => (e) => {
+    const { value } = e.target;
+    setSelectedTaskDetail(d => ({ ...d, edits: { ...d.edits, [field]: value } }));
   };
 
   const toggleExpand = (id) => {
@@ -608,7 +607,7 @@ const HubPage = ({ title, vertical, subtitle }) => {
                           <td style={{ color: 'var(--text-muted)' }}>{t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No date'}</td>
                           <td>
                             <div style={{ display: 'flex', gap: '8px' }}>
-                              <button style={{ padding: '6px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setSelectedTaskDetail({ name: t.subject || t.service, topicName: '#' + new Date(t.createdAt).getTime(), status: t.status === 'active' ? 'Open' : t.status === 'in_process' ? 'In Progress' : 'Resolved', client: t.client?.name || 'Unknown', company: t.client?.role || 'Client', service: 'Support Request', due: t.dueDate ? new Date(t.dueDate).toISOString().split('T')[0] : '', admin: t.assignedTo?.name || 'Support Team', priority: t.priority === 'urgent' || t.priority === 'high' ? 'High' : t.priority === 'medium' ? 'Medium' : 'Low' })}><Eye size={16} /></button>
+                              <button style={{ padding: '6px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setSelectedTaskDetail({ id: t._id, raw: t, name: t.subject || t.service, topicName: '#' + (t.ticketNo || new Date(t.createdAt).getTime()), status: t.status === 'active' ? 'Open' : t.status === 'in_process' ? 'In Progress' : 'Resolved', client: t.client?.name || 'Unknown', company: t.client?.role || 'Client', service: 'Support Request', due: t.dueDate ? new Date(t.dueDate).toISOString().split('T')[0] : '', admin: t.assignedTo?.name || 'Support Team', priority: t.priority === 'urgent' || t.priority === 'high' ? 'High' : t.priority === 'medium' ? 'Medium' : 'Low' })}><Eye size={16} /></button>
                               <button style={{ padding: '6px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Edit2 size={16} /></button>
                             </div>
                           </td>
@@ -627,11 +626,11 @@ const HubPage = ({ title, vertical, subtitle }) => {
       </div>
 
       {isAddMainTopicOpen && (
-        <div className="db-modal-overlay" onClick={() => setIsAddMainTopicOpen(false)}>
+        <div className="db-modal-overlay" onClick={closeAdd}>
           <div className="db-modal" onClick={e => e.stopPropagation()}>
             <div className="db-modal-header">
               <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0 }}>Add New {vertical === 'support' ? 'Support Ticket' : 'Main Topic'} — {vertical === 'claim' ? 'Claim Hub' : vertical === 'service' ? 'Service Hub' : vertical === 'store' ? 'Store Hub' : 'Support Hub'}</h2>
-              <button style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', cursor: 'pointer' }} onClick={() => setIsAddMainTopicOpen(false)}>
+              <button style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', cursor: 'pointer' }} onClick={closeAdd}>
                 <X size={16} />
               </button>
             </div>
@@ -643,76 +642,50 @@ const HubPage = ({ title, vertical, subtitle }) => {
 
               <div style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Main Topic Name</div>
-                <input type="text" className="db-input" placeholder="e.g. IEPF Claim — Reliance Industries — Rajesh Kumar" />
+                <input type="text" className="db-input" value={newTopic.subject} onChange={setTopic('subject')} placeholder="e.g. IEPF Claim — Reliance Industries" />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Client Name</div>
-                  <input type="text" className="db-input" placeholder="Client name" />
+                  <select className="db-select" aria-label="Client" value={newTopic.clientId} onChange={setTopic('clientId')}>
+                    <option value="">Select Client</option>
+                    {clients.map(c => <option key={c._id} value={c._id}>{c.name}{c.client_id_ref ? ` (${c.client_id_ref})` : ''}</option>)}
+                  </select>
                 </div>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Company Name</div>
-                  <input type="text" className="db-input" placeholder="e.g. Reliance Industries" />
-                </div>
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Hub</div>
-                  <select className="db-select">
-                    <option>Claim Hub</option>
-                    <option>Service Hub</option>
-                    <option>Store Hub</option>
-                    <option>Support Hub</option>
-                  </select>
+                  <input type="text" className="db-input" value={newTopic.companyName} onChange={setTopic('companyName')} placeholder="e.g. Reliance Industries" />
                 </div>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Service Type</div>
-                  <select className="db-select">
-                    <option value="">Select Service</option>
-                    {availableServices.map(s => (
-                      <option key={s.id || s.name} value={s.name}>{s.name}</option>
-                    ))}
-                  </select>
+                  <input className="db-input" list="hub-services" aria-label="Service" placeholder="Choose or type a service" value={newTopic.service} onChange={setTopic('service')} />
+                  <datalist id="hub-services">
+                    {availableServices.map(s => <option key={s._id} value={s.name} />)}
+                  </datalist>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Admin</div>
-                  <select className="db-select">
-                    <option>Amit Sharma</option>
-                    <option>Priya Mehta</option>
-                    <option>Rahul Kumar</option>
-                    <option>Riya Gupta</option>
-                  </select>
-                </div>
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Employee</div>
-                  <select className="db-select">
-                    <option>Amit S.</option>
-                    <option>Priya M.</option>
-                    <option>Rahul K.</option>
-                    <option>Riya G.</option>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Assign To</div>
+                  <select className="db-select" aria-label="Assign to" value={newTopic.assignedTo} onChange={setTopic('assignedTo')}>
+                    <option value="">Automatic (least busy)</option>
+                    {staff.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
                   </select>
                 </div>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Priority</div>
-                  <select className="db-select">
-                    <option>High</option>
-                    <option>Medium</option>
-                    <option>Low</option>
-                  </select>
-                </div>
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Status</div>
-                  <select className="db-select">
-                    <option>Open</option>
-                    <option>In Progress</option>
-                    <option>Waiting Client</option>
-                    <option>Blocked</option>
+                  <select className="db-select" aria-label="Priority" value={newTopic.priority} onChange={setTopic('priority')}>
+                    <option value="urgent">Urgent</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
                   </select>
                 </div>
               </div>
+              {topicError && <p role="alert" style={{ margin: 0, color: '#ef4444', fontSize: 13, fontWeight: 600 }}>{topicError}</p>}
             </div>
             <div className="db-modal-footer">
-              <button style={{ padding: '10px 20px', borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={() => setIsAddMainTopicOpen(false)}>Cancel</button>
-              <button style={{ padding: '10px 20px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, #059669, var(--accent-green, #10b981))', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }} onClick={() => setIsAddMainTopicOpen(false)}>Create Main Topic</button>
+              <button style={{ padding: '10px 20px', borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={closeAdd}>Cancel</button>
+              <button style={{ padding: '10px 20px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg, #059669, var(--accent-green, #10b981))', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }} disabled={busy} onClick={handleCreateTopic}>{busy ? 'Saving…' : vertical === 'support' ? 'Create Ticket' : 'Create Main Topic'}</button>
             </div>
           </div>
         </div>
@@ -756,7 +729,7 @@ const HubPage = ({ title, vertical, subtitle }) => {
                       
                       <div className="td-label">Due Date</div>
                       <div className="td-value">
-                        <input type="date" className="db-input" style={{ width: '100%', padding: '8px 12px', marginTop: 0 }} defaultValue={selectedTaskDetail.due ? new Date(selectedTaskDetail.due).toISOString().split('T')[0] : ''} />
+                        <input type="date" className="db-input" style={{ width: '100%', padding: '8px 12px', marginTop: 0 }} defaultValue={selectedTaskDetail.raw?.dueDate ? selectedTaskDetail.raw.dueDate.slice(0, 10) : ''} onChange={editDetail('dueDate')} />
                       </div>
                       
                       <div className="td-label">Mapped Store</div>
@@ -782,7 +755,7 @@ const HubPage = ({ title, vertical, subtitle }) => {
                       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
                         <Edit2 size={14}/> Description
                       </div>
-                      <textarea className="db-input" placeholder="Add a description..." style={{ minHeight: 120, resize: 'vertical' }} defaultValue={selectedTaskDetail.raw?.notes || ''}></textarea>
+                      <textarea className="db-input" placeholder="Add a description..." style={{ minHeight: 120, resize: 'vertical' }} defaultValue={selectedTaskDetail.raw?.notes || ''} onChange={editDetail('notes')}></textarea>
                     </div>
                   </>
                 )}
@@ -815,7 +788,7 @@ const HubPage = ({ title, vertical, subtitle }) => {
                         <div style={{ color: 'var(--text-muted)', fontSize: 13, textAlign: 'center', padding: '20px 0' }}>No attachments found.</div>
                       ) : (
                         selectedTaskDetail.raw.attachments.map((a, i) => (
-                          <a key={i} href={a.url} target="_blank" rel="noreferrer" style={{ display: 'block', padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, border: '1px solid var(--border)', textDecoration: 'none', color: '#3b82f6', fontSize: 13, fontWeight: 600 }}>
+                          <a key={i} href={`${SERVER_URL}${a.url}`} target="_blank" rel="noreferrer" style={{ display: 'block', padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 8, border: '1px solid var(--border)', textDecoration: 'none', color: '#3b82f6', fontSize: 13, fontWeight: 600 }}>
                             📎 {a.name}
                           </a>
                         ))
@@ -833,7 +806,7 @@ const HubPage = ({ title, vertical, subtitle }) => {
             </div>
             <div className="td-footer" style={{ justifyContent: 'space-between' }}>
               <button style={{ background: 'transparent', border: '1px solid #ef4444', color: '#ef4444', padding: '10px 24px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }} onClick={handleEscalate}>Escalate</button>
-              <button style={{ background: 'linear-gradient(135deg, #059669, var(--accent-green, #10b981))', border: 'none', color: '#fff', padding: '10px 24px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }} onClick={() => setSelectedTaskDetail(null)}>Save & Close</button>
+              <button style={{ background: 'linear-gradient(135deg, #059669, var(--accent-green, #10b981))', border: 'none', color: '#fff', padding: '10px 24px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }} onClick={handleSaveDetail}>Save & Close</button>
             </div>
           </div>
         </>

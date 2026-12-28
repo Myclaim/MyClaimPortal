@@ -19,9 +19,9 @@ const {
 const { protect, admin } = require('../middleware/authMiddleware');
 const uploadDocs = require('../middleware/docsUploadMiddleware');
 
-router.get('/pending', getDocumentsPending);
-router.get('/rejected', getDocumentsRejected);
-router.get('/missing', getDocumentsMissing);
+router.get('/pending', protect, admin, getDocumentsPending);
+router.get('/rejected', protect, admin, getDocumentsRejected);
+router.get('/missing', protect, admin, getDocumentsMissing);
 
 router.post('/upload', protect, uploadDocs.single('file'), uploadDocument);
 router.get('/', protect, getDocuments);

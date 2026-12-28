@@ -48,7 +48,7 @@ const seedServices = async (req, res) => {
     if (services && Array.isArray(services)) {
       // Clear existing of this type to avoid duplicates? Or just insert.
       // Better to just insert to ensure it works.
-      const created = await DepartmentService.insertMany(services);
+      const created = await DepartmentService.insertMany(services.map(({ id, _id, ...service }) => service));
       return res.status(201).json(created);
     }
     res.status(400).json({ message: 'No services provided' });

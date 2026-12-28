@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { canAccessUser } = require('../utils/accessScope');
 const PreIPO = require('../models/PreIPO');
 const PreIPOAllocation = require('../models/PreIPOAllocation');
 const { protect, admin, adminOrSuperPartner } = require('../middleware/authMiddleware');
@@ -81,36 +82,49 @@ router.delete('/:id', protect, admin, async (req, res) => {
 // Allocate shares to a client (Admin, Partner, Super Partner)
 router.post('/:id/allocate', protect, adminOrSuperPartner, async (req, res) => {
   try {
-    const { clientId, clientName, quantity } = req.body;
+    const { clientId, clientName = 'Client', quantity } = req.body;
     const qty = Number(quantity);
     
     if (!qty || qty <= 0) {
       return res.status(400).json({ message: 'Valid quantity is required' });
     }
 
-    const preIpo = await PreIPO.findById(req.params.id);
-    if (!preIpo) return res.status(404).json({ message: 'Pre-IPO not found' });
+    if (!Number.isInteger(qty)) return res.status(400).json({ message: 'Quantity must be a whole number' });
+    if (!clientId || !(await canAccessUser(req.user, clientId))) {
+      return res.status(403).json({ message: 'Not authorized for this client' });
+    }
 
-    if (preIpo.availableEquity < qty) {
-      return res.status(400).json({ 
-        message: `Insufficient shares available. Only ${preIpo.availableEquity} left.` 
+    // One step, so two people can never sell the same shares
+    const preIpo = await PreIPO.findOneAndUpdate(
+      { _id: req.params.id, status: { $ne: false }, availableEquity: { $gte: qty } },
+      { $inc: { availableEquity: -qty } },
+      { new: true }
+    );
+    if (!preIpo) {
+      const current = await PreIPO.findById(req.params.id);
+      if (!current) return res.status(404).json({ message: 'Pre-IPO not found' });
+      return res.status(400).json({
+        message: current.status === false ? 'This share is not on sale now.' : `Insufficient shares available. Only ${current.availableEquity} left.`
       });
     }
 
-    // Create allocation record
-    const allocation = await PreIPOAllocation.create({
-      preIpo: preIpo._id,
-      client: clientId,
-      clientName,
-      quantity: qty,
-      priceAtAllocation: preIpo.price,
-      totalAmount: preIpo.price * qty,
-      allocatedBy: req.user._id
-    });
-
-    // Decrement available equity
-    preIpo.availableEquity -= qty;
-    await preIpo.save();
+    // the price is saved as text and may hold a rupee sign or commas
+    const price = Number(String(preIpo.price).replace(/[^0-9.]/g, '')) || 0;
+    let allocation;
+    try {
+      allocation = await PreIPOAllocation.create({
+        preIpo: preIpo._id,
+        client: clientId,
+        clientName,
+        quantity: qty,
+        priceAtAllocation: price,
+        totalAmount: price * qty,
+        allocatedBy: req.user._id
+      });
+    } catch (error) {
+      await PreIPO.updateOne({ _id: preIpo._id }, { $inc: { availableEquity: qty } });
+      throw error;
+    }
 
     res.status(201).json({ preIpo, allocation });
   } catch (error) {

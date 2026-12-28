@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { io } from 'socket.io-client';
+import { API_URL, SERVER_URL } from '../../../services/serverUrl';
 import {
   Users, Users2, User, ClipboardCheck, TrendingUp, Plus, Search,
   Eye, CheckCircle2, BarChart3,
@@ -18,9 +18,11 @@ import useAuth from '../../../hooks/useAuth';
 import ClientProfile from '../../clients/ClientProfile';
 import api from '../../../services/api';
 import CreateTicketModal from '../../../components/forms/CreateTicketModal';
-import { SOCKET_URL } from '../../../hooks/useSocket';
+import { connectSocket } from '../../../hooks/useSocket';
 import ServiceStore from '../../store/ServiceStore';
 import PartnerServiceHubTab from '../partner/PartnerServiceHubTab';
+import PartnerHome from '../partner/PartnerHome';
+import PartnerStore from '../partner/PartnerStore';
 import WealthManagementStore from '../../store/WealthManagementStore';
 
 /* ─── Inline badge styles (avoids missing CSS-var errors) ────── */
@@ -42,7 +44,7 @@ const VERTICAL_STYLES = {
 const getFullDocUrl = (path) => {
   if (!path) return '';
   if (path.startsWith('http')) return path;
-  const apiBase = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5005/api' : 'https://myclaimportal.onrender.com/api');
+  const apiBase = API_URL;
   const origin = apiBase.replace(/\/api\/?$/, '');
   const cleanPath = path.replace(/\\/g, '/');
   return `${origin}${cleanPath.startsWith('/') ? '' : '/'}${cleanPath}`;
@@ -76,39 +78,6 @@ const ServiceBadge = ({ vertical }) => {
 };
 
 /* ─── Mock data (scoped to this Partner only) ──────────────── */
-const MOCK_LEADS = [
-  { id: 'LD-001', name: 'Ramesh Agarwal', phone: '+91 98765 00001', service: 'IEPF Claim', status: 'Converted', date: '12 Apr 2026' },
-  { id: 'LD-002', name: 'Sunita Mehta', phone: '+91 98765 00002', service: 'GST Filing', status: 'In Discussion', date: '13 Apr 2026' },
-  { id: 'LD-003', name: 'Vikram Singh', phone: '+91 98765 00003', service: 'Pre-IPO', status: 'New', date: '14 Apr 2026' },
-  { id: 'LD-004', name: 'Pooja Desai', phone: '+91 98765 00004', service: 'Share Recovery', status: 'Not Interested', date: '10 Apr 2026' },
-  { id: 'LD-005', name: 'Aniket Joshi', phone: '+91 98765 00005', service: 'Company Reg.', status: 'Converted', date: '09 Apr 2026' },
-  { id: 'LD-006', name: 'Kavita Nair', phone: '+91 98765 00006', service: 'IEPF Claim', status: 'In Discussion', date: '08 Apr 2026' },
-];
-
-const MOCK_CLIENTS = [
-  { id: 'CL-101', name: 'Ramesh Agarwal', company: 'Agarwal Traders', services: 2, tickets: 3, status: 'Active', since: 'Apr 2026' },
-  { id: 'CL-102', name: 'Aniket Joshi', company: 'Joshi & Co.', services: 1, tickets: 1, status: 'Active', since: 'Apr 2026' },
-  { id: 'CL-103', name: 'Meera Gupta', company: 'Self', services: 1, tickets: 2, status: 'Active', since: 'Mar 2026' },
-  { id: 'CL-104', name: 'Suresh Patil', company: 'Patil Exports', services: 3, tickets: 4, status: 'Active', since: 'Feb 2026' },
-];
-
-const MOCK_TICKETS = [
-  { id: 'TK-501', client: 'Ramesh Agarwal', service: 'IEPF Claim', vertical: 'claim', status: 'In Process', created: '12 Apr 2026', lastUpdate: '2 hours ago' },
-  { id: 'TK-502', client: 'Aniket Joshi', service: 'Company Reg.', vertical: 'service', status: 'Active', created: '09 Apr 2026', lastUpdate: '1 day ago' },
-  { id: 'TK-503', client: 'Meera Gupta', service: 'GST Filing', vertical: 'service', status: 'Completed', created: '01 Apr 2026', lastUpdate: '5 days ago' },
-  { id: 'TK-504', client: 'Suresh Patil', service: 'Pre-IPO Buy', vertical: 'store', status: 'In Process', created: '05 Apr 2026', lastUpdate: '3 hours ago' },
-  { id: 'TK-505', client: 'Ramesh Agarwal', service: 'Dup. Share', vertical: 'claim', status: 'Active', created: '15 Apr 2026', lastUpdate: 'Just now' },
-  { id: 'TK-506', client: 'Suresh Patil', service: 'GST Filing', vertical: 'service', status: 'Completed', created: '20 Mar 2026', lastUpdate: '2 weeks ago' },
-];
-
-const ACTIVITY_FEED = [
-  { Icon: CheckCircle2, color: '#22c55e', text: 'Lead "Vikram Singh" marked as New by Super Admin', time: '30 MIN AGO' },
-  { Icon: RefreshCw, color: '#22c55e', text: 'Ticket TK-501 moved to "In Process"', time: '2 HRS AGO' },
-  { Icon: UserPlus, color: '#7c3aed', text: 'Lead "Ramesh Agarwal" converted to client', time: '1 DAY AGO' },
-  { Icon: AlertCircle, color: '#f59e0b', text: 'Lead "Pooja Desai" marked Not Interested', time: '2 DAYS AGO' },
-  { Icon: CheckCircle2, color: '#22c55e', text: 'Ticket TK-503 completed by admin team', time: '5 DAYS AGO' },
-];
-
 /* ─── Inline SVG for Home icon ─────────────────────────────── */
 function HomeIcon({ size = 16 }) {
   return (
@@ -134,256 +103,6 @@ function Avatar({ name, size = 36, gradient = ['#15803d', '#22c55e'], fontSize =
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   TAB: OVERVIEW
-════════════════════════════════════════════════════════════════ */
-function OverviewTab({ onNavigate, stats, recentLeads, clients = [] }) {
-  const KpiCard = ({ title, value, icon: Icon, trend, iconBg, trendBg, trendColor }) => (
-    <div style={{
-      background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px',
-      padding: '24px 20px', display: 'flex', flexDirection: 'column'
-    }}>
-      <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: trendColor, marginBottom: '24px' }}>
-        <Icon size={20} />
-      </div>
-      <div>
-        <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>{title}</div>
-        <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text)', marginBottom: '16px', lineHeight: 1 }}>{value}</div>
-        <div style={{ display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: '6px', background: trendBg, color: trendColor, fontSize: '11px', fontWeight: 700 }}>
-          {trend}
-        </div>
-      </div>
-    </div>
-  );
-
-  const ActionBtn = ({ label, icon: Icon, color, onClick }) => (
-    <button onClick={onClick} style={{
-      background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '14px',
-      padding: '20px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center',
-      justifyContent: 'center', cursor: 'pointer', transition: 'all 0.2s'
-    }}
-      onMouseEnter={e => { e.currentTarget.style.borderColor = color; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-      onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; }}
-    >
-      <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: `${color}15`, color: color, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
-        <Icon size={18} />
-      </div>
-      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text)' }}>{label}</div>
-    </button>
-  );
-
-  return (
-    <>
-      {/* Top Row: Banner & KPI Cards */}
-      <div style={{ display: 'flex', gap: '20px', marginBottom: '20px' }}>
-        {/* Banner */}
-        <div style={{
-          flex: '1.2', background: 'var(--card)', border: '1px solid var(--border)',
-          borderRadius: '20px', padding: '36px 40px', position: 'relative', overflow: 'hidden',
-          display: 'flex', flexDirection: 'column', justifyContent: 'center',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
-        }}>
-          <div style={{ position: 'absolute', inset: 0, opacity: 0.1, backgroundImage: 'radial-gradient(circle at 2px 2px, var(--green) 1px, transparent 0)', backgroundSize: '24px 24px' }} />
-          <div style={{ position: 'relative', zIndex: 1 }}>
-            <div style={{ display: 'inline-block', background: 'rgba(34, 197, 94, 0.1)', color: '#22c55e', padding: '4px 12px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, marginBottom: '20px' }}>
-              Partner · Since 2023
-            </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text)', margin: '0 0 8px', letterSpacing: '-0.5px' }}>
-              Welcome back, Partner!
-            </h2>
-            <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '32px' }}>
-              MyClaim India - Partner Dashboard
-            </div>
-
-            <div style={{ fontSize: '36px', fontWeight: 800, color: '#22c55e', lineHeight: 1, marginBottom: '8px' }}>
-              ₹1,24,500
-            </div>
-            <div style={{ color: 'var(--text-muted)', fontSize: '12px', marginBottom: '24px' }}>
-              Total Commission Earned
-            </div>
-
-            <button style={{ background: '#22c55e', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '10px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 14px rgba(34,197,94,0.3)' }}>
-              View Commission
-            </button>
-          </div>
-
-          {/* Circular Chart Overlay */}
-          <div style={{ position: 'absolute', right: '40px', top: '50%', transform: 'translateY(-50%)', zIndex: 1 }}>
-            <div style={{ width: '110px', height: '110px', borderRadius: '50%', border: '10px solid #22c55e', borderLeftColor: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', boxShadow: '0 0 20px rgba(34,197,94,0.2)' }}>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text)' }}>75%</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>Target</div>
-            </div>
-          </div>
-        </div>
-
-        {/* 4 KPI Cards */}
-        <div style={{ flex: '2', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', alignSelf: 'center' }}>
-          <KpiCard title="Active Clients" value={stats.clients || '248'} icon={Users} trend="↑ 12%" iconBg="rgba(34,197,94,0.1)" trendBg="rgba(34,197,94,0.15)" trendColor="#22c55e" />
-          <KpiCard title="Active Services" value="47" icon={Zap} trend="↑ 8%" iconBg="rgba(34,197,94,0.1)" trendBg="rgba(34,197,94,0.15)" trendColor="#22c55e" />
-          <KpiCard title="New Leads" value={stats.leads || '47'} icon={UserPlus} trend="↑ 24.5%" iconBg="rgba(34,197,94,0.1)" trendBg="rgba(34,197,94,0.15)" trendColor="#22c55e" />
-          <KpiCard title="Leads Enrolled" value={stats.converted || '45'} icon={CheckSquare} trend="↑ 24.5%" iconBg="rgba(34,197,94,0.1)" trendBg="rgba(34,197,94,0.15)" trendColor="#22c55e" />
-        </div>
-      </div>
-
-      {/* Second Row: Actions, Leads, Tickets */}
-      <div style={{ display: 'flex', gap: '20px', marginBottom: '24px', alignItems: 'center' }}>
-        {/* Quick Actions */}
-        <div style={{ flex: '1', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
-          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Quick Actions</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '20px' }}>Shortcuts to common tasks</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <ActionBtn label="New Lead" icon={Plus} color="#8b5cf6" onClick={() => onNavigate('leads')} />
-            <ActionBtn label="My Clients" icon={Users} color="#22c55e" onClick={() => onNavigate('clients')} />
-            <ActionBtn label="Invoice" icon={FileText} color="#22c55e" onClick={() => onNavigate('document')} />
-            <ActionBtn label="New Task" icon={CheckSquare} color="#f59e0b" onClick={() => onNavigate('task')} />
-          </div>
-        </div>
-
-        {/* Stats Group (Leads & Tickets) */}
-        <div style={{ flex: '2.4', display: 'flex', gap: '20px', alignItems: 'stretch' }}>
-          {/* Generated Leads */}
-          <div style={{ flex: '1', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Generated Leads</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '20px' }}>Quarterly Report</div>
-
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 'auto' }}>
-              <div>
-                <div style={{ fontSize: '42px', fontWeight: 800, color: 'var(--text)', lineHeight: 1, marginBottom: '12px' }}>
-                  {stats.leads !== undefined ? stats.leads : '4,350'}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#22c55e', fontSize: '13px', fontWeight: 700 }}>
-                  <span>↑ 15.8%</span>
-                </div>
-              </div>
-
-              <div style={{ width: '80px', height: '80px', borderRadius: '50%', border: '8px solid #22c55e', borderTopColor: 'rgba(255,255,255,0.05)', flexShrink: 0 }}></div>
-            </div>
-          </div>
-
-          {/* Ticket Tracker */}
-          <div style={{ flex: '1', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Ticket Tracker</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '24px' }}>Last 7 Days</div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginTop: 'auto' }}>
-              <div>
-                <div style={{ fontSize: '36px', fontWeight: 800, color: 'var(--text)', lineHeight: 1, marginBottom: '6px' }}>164</div>
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>Total Tickets</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e' }}></div>
-                    <span style={{ fontWeight: 700, color: 'var(--text)' }}>142</span> New Tickets
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e' }}></div>
-                    <span style={{ fontWeight: 700, color: 'var(--text)' }}>28</span> Open Tickets
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#f59e0b' }}></div>
-                    <span style={{ fontWeight: 700, color: 'var(--text)' }}>1 Day</span> Resp. Time
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ marginLeft: 'auto', marginRight: '20px' }}>
-                <div style={{ width: '100px', height: '100px', borderRadius: '50%', border: '8px solid #8b5cf6', borderBottomColor: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text)' }}>85%</div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Completed</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Third Row: Client Progress, Service Hub */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '20px', marginBottom: '40px', alignItems: 'start' }}>
-
-        {/* Client Progress */}
-        <div style={{ flex: '1', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '24px' }}>
-          <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Client Progress</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '24px' }}>Average 72% Completed</div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Real progress bars removed for now, or you can map `clients.slice(0,5)` to them instead of fake list */}
-            {clients.length > 0 ? clients.slice(0, 5).map((client, i) => {
-              const colors = ['#f97316', '#3b82f6', '#10b981', '#8b5cf6', '#eab308'];
-              const color = colors[i % colors.length];
-              const progress = 65 + (i * 5); // Dummy progress for now
-              return (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '13px', fontWeight: 800 }}>
-                    {client.name ? client.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'CL'}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text)' }}>{client.name}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{client.client_id_ref || `CLT-${parseInt(String(client._id).substring(0,8), 16)}`}</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', width: '80px' }}>
-                    <div style={{ width: '100%', height: '6px', background: 'var(--bg)', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div style={{ width: `${progress}%`, height: '100%', background: color, borderRadius: '4px' }}></div>
-                    </div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: color }}>{progress}%</div>
-                  </div>
-                </div>
-              )
-            }) : (
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No clients found.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Service Hub */}
-        <div style={{ flex: '1', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '16px 20px' }}>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text)', marginBottom: '12px' }}>Service Hub</div>
-
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
-            <div style={{ flex: 1, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '12px', padding: '12px', textAlign: 'center' }}>
-              <div style={{ fontSize: '20px', fontWeight: 800, color: '#10b981', marginBottom: '2px' }}>12</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Active</div>
-            </div>
-            <div style={{ flex: 1, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.2)', borderRadius: '12px', padding: '12px', textAlign: 'center' }}>
-              <div style={{ fontSize: '20px', fontWeight: 800, color: '#f59e0b', marginBottom: '2px' }}>5</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Pending</div>
-            </div>
-          </div>
-
-          <div style={{ overflowX: 'auto', width: '100%' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
-              <thead>
-                <tr style={{ color: 'var(--text-muted)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                  <th style={{ paddingBottom: '8px', fontWeight: 600 }}>SERVICE</th>
-                  <th style={{ paddingBottom: '8px', fontWeight: 600 }}>CLIENT</th>
-                  <th style={{ paddingBottom: '8px', fontWeight: 600 }}>DATE</th>
-                  <th style={{ paddingBottom: '8px', fontWeight: 600 }}>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  { s: 'Lost Shares', c: 'Priya M.', d: '10 Dec', st: 'Active', bg: 'rgba(34,197,94,0.15)', co: '#22c55e' },
-                  { s: 'GST Reg.', c: 'Amit P.', d: '16 Nov', st: 'Active', bg: 'rgba(34,197,94,0.15)', co: '#22c55e' },
-                  { s: 'Trademark', c: 'Suresh K.', d: '8 Aug', st: 'On Hold', bg: 'rgba(239,68,68,0.15)', co: '#ef4444' },
-                  { s: 'ITR Filing', c: 'Neha G.', d: '8 Jan', st: 'Pending', bg: 'rgba(245,158,11,0.15)', co: '#f59e0b' },
-                ].map((row, i) => (
-                  <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '8px 0', color: 'var(--text)', fontWeight: 600 }}>{row.s}</td>
-                    <td style={{ padding: '8px 0', color: 'var(--text-muted)' }}>{row.c}</td>
-                    <td style={{ padding: '8px 0', color: 'var(--text-muted)' }}>{row.d}</td>
-                    <td style={{ padding: '8px 0' }}>
-                      <span style={{ background: row.bg, color: row.co, padding: '3px 6px', borderRadius: '4px', fontSize: '10px', fontWeight: 700 }}>{row.st}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Footer removed */}
-    </>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════
    MODAL: ADD LEAD
@@ -1724,7 +1443,7 @@ function DocumentTab() {
   }, []);
 
   const filteredDocs = documents.filter(doc => doc.folder === activeFolderTab);
-  const BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5005' : 'https://myclaimportal.onrender.com');
+  const BASE_URL = SERVER_URL;
 
   const AGREEMENTS = [
     { title: 'NDA', desc: 'Protect confidential info' },
@@ -1893,19 +1612,28 @@ function DocumentTab() {
 /* ═══════════════════════════════════════════════════════════════
    TAB: CALENDAR
 ════════════════════════════════════════════════════════════════ */
-function CalendarTab() {
-  const [currentMonth, setCurrentMonth] = useState(2); // March
-  const [currentYear, setCurrentYear] = useState(2026);
-  const [selectedDate, setSelectedDate] = useState(15);
+// Deadlines are the due dates of the open tickets
+function CalendarTab({ tickets = [] }) {
+  const today = new Date();
+  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  const [currentYear, setCurrentYear] = useState(today.getFullYear());
+  const [selectedDate, setSelectedDate] = useState(today.getDate());
 
-  const [deadlines, setDeadlines] = useState([
-    { date: '2026-03-07', type: 'M', title: '24Q TDS Challan Payment', sub: 'asup - Goa', status: 'needs_action' },
-    { date: '2026-03-11', type: 'M', title: 'GSTR-1 Filing - February', sub: 'asup - Goa', status: 'needs_action' },
-    { date: '2026-03-15', type: 'M', title: 'PF Return Filings', sub: 'asup - Goa', status: 'needs_action' },
-    { date: '2026-03-15', type: 'M', title: 'ESI Filings', sub: 'asup - Goa', status: 'needs_action' },
-    { date: '2026-03-20', type: 'M', title: 'GSTR-3B Filing', sub: 'asup - Goa', status: 'needs_action' },
-    { date: '2026-03-31', type: 'M', title: 'Annual Returns Filing', sub: 'asup - Goa', status: 'needs_action' },
-  ]);
+  const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const deadlines = tickets
+    .filter(t => t.dueDate && ['active', 'in_process'].includes(t.status))
+    .map(t => {
+      const date = dayKey(new Date(t.dueDate));
+      return {
+        date,
+        type: t.priority || 'medium',
+        title: t.service,
+        sub: `${t.client?.name || 'Client'} · #${t.ticketNo || ''}`,
+        // late or due today / already being worked on / still to come
+        status: date <= dayKey(today) ? 'needs_action' : t.status === 'in_process' ? 'pending' : 'upcoming'
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   const [activeLeftTab, setActiveLeftTab] = useState('needs_action');
 
@@ -1942,7 +1670,7 @@ function CalendarTab() {
     <div style={{ paddingBottom: '40px' }}>
       <div style={{ marginBottom: '32px' }}>
         <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Calendar</h2>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Compliance deadlines & schedules</p>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Due dates of your clients' open tickets</p>
       </div>
 
       <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
@@ -2055,48 +1783,25 @@ function CalendarTab() {
 /* ═══════════════════════════════════════════════════════════════
    TAB: TASK MANAGER
 ════════════════════════════════════════════════════════════════ */
-function TaskTab() {
-  const [kanban, setKanban] = useState([
-    {
-      title: 'To Do',
-      count: 4,
-      color: '#0ea5e9', // Blue
-      tasks: [
-        { title: 'Review Priya equity docs', priority: 'High', init: 'RS', name: 'Ravi S.' },
-        { title: 'Follow up Amit loan', priority: 'Medium', init: 'AD', name: 'Anjali D.' },
-        { title: 'Submit PM Kisan enrollment', priority: 'High', init: 'RK', name: 'Rahul K.' },
-        { title: 'Generate invoices Q1', priority: 'Low', init: 'MS', name: 'Meera S.' },
-      ]
-    },
-    {
-      title: 'In Progress',
-      count: 3,
-      color: '#8b5cf6', // Purple
-      tasks: [
-        { title: 'Team standup prep', priority: 'Medium', init: 'VJ', name: 'Vikram J.' },
-        { title: 'Update client KYC records', priority: 'High', init: 'PM', name: 'Priya M.' },
-        { title: 'Send commission report', priority: 'Low', init: 'DV', name: 'Deepak V.' },
-      ]
-    },
-    {
-      title: 'Review',
-      count: 2,
-      color: '#eab308', // Yellow
-      tasks: [
-        { title: 'Review agreements', priority: 'Medium', init: 'NG', name: 'Neha G.' },
-        { title: 'Call new leads', priority: 'High', init: 'AP', name: 'Amit P.' },
-      ]
-    },
-    {
-      title: 'Done',
-      count: 2,
-      color: '#22c55e', // Green
-      tasks: [
-        { title: 'Quarterly report done', priority: 'Low', init: 'SK', name: 'Suresh K.' },
-        { title: 'CRM pipeline updated', priority: 'Medium', init: 'KR', name: 'Kavya R.' },
-      ]
-    }
-  ]);
+// The board shows the real tickets; staff move them on as the work goes ahead
+function TaskTab({ tickets = [] }) {
+  const kanban = [
+    { title: 'To Do', status: 'active', color: '#0ea5e9' },
+    { title: 'In Progress', status: 'in_process', color: '#8b5cf6' },
+    { title: 'Completed', status: 'completed', color: '#22c55e' },
+    { title: 'Closed', status: 'closed', color: '#94a3b8' }
+  ].map(col => {
+    const tasks = tickets.filter(t => t.status === col.status).map(t => {
+      const name = t.client?.name || 'Client';
+      return {
+        title: `${t.service} — #${t.ticketNo || ''}`,
+        priority: ['high', 'urgent'].includes(t.priority) ? 'High' : t.priority === 'low' ? 'Low' : 'Medium',
+        name,
+        init: name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+      };
+    });
+    return { ...col, tasks, count: tasks.length };
+  });
 
   const getPriorityColor = (p) => {
     if (p === 'High') return { bg: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' };
@@ -2115,21 +1820,8 @@ function TaskTab() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
         <div>
           <h2 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Task Manager</h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Kanban board — drag tasks between columns</p>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Tickets of your clients by status</p>
         </div>
-        <button onClick={() => {
-          const title = window.prompt("Task title:");
-          if (title) {
-            setKanban(prev => {
-              const updated = [...prev];
-              updated[0] = { ...updated[0], tasks: [{ title, priority: 'High', init: 'ME', name: 'You' }, ...updated[0].tasks] };
-              updated[0].count = updated[0].tasks.length;
-              return updated;
-            });
-          }
-        }} style={{ padding: '10px 20px', background: '#22c55e', color: '#fff', border: 'none', borderRadius: '12px', fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(34, 197, 94, 0.3)' }}>
-          <Plus size={14} /> Add Task
-        </button>
       </div>
 
       <div style={{ display: 'flex', gap: '20px', overflowX: 'auto', paddingBottom: '20px', minHeight: '600px', alignItems: 'flex-start' }}>
@@ -2147,7 +1839,7 @@ function TaskTab() {
                 const pColor = getPriorityColor(task.priority);
                 const aColor = getAvatarColor(task.init);
                 return (
-                  <div key={i} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', cursor: 'grab', transition: 'transform 0.2s, box-shadow 0.2s' }} onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.2)'; }} onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}>
+                  <div key={i} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '12px', padding: '16px', transition: 'transform 0.2s, box-shadow 0.2s' }} onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.2)'; }} onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text)', marginBottom: '16px', lineHeight: 1.4 }}>{task.title}</div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ display: 'inline-flex', background: pColor.bg, color: pColor.color, padding: '4px 10px', borderRadius: '20px', fontSize: '10px', fontWeight: 700 }}>
@@ -2174,674 +1866,35 @@ function TaskTab() {
 /* ═══════════════════════════════════════════════════════════════
    TAB: STORE MULTI-STEP FLOW
 ════════════════════════════════════════════════════════════════ */
-const STORE_MOCK_DATA = {
-  'Mutual Funds': [
-    { id: 'mf1', name: 'HDFC Midcap Opportunities', sector: 'Equity', isin: 'INF179K01234', minQty: 10, available: 5000 },
-    { id: 'mf2', name: 'SBI Small Cap Fund', sector: 'Equity', isin: 'INF200K01111', minQty: 10, available: 4200 },
-    { id: 'mf3', name: 'Parag Parikh Flexi Cap', sector: 'Equity', isin: 'INF300K01555', minQty: 10, available: 3100 },
-  ],
-  'Insurance': [
-    { id: 'ins1', name: 'LIC Tech Term', sector: 'Term Life', isin: 'INS001', minQty: 1, available: 1000 },
-    { id: 'ins2', name: 'HDFC Click2Protect', sector: 'Term Life', isin: 'INS002', minQty: 1, available: 1000 },
-    { id: 'ins3', name: 'ICICI Lombard Health', sector: 'Health', isin: 'INS003', minQty: 1, available: 1000 },
-  ],
-  'Pre IPOs': [
-    { id: 'f1', name: 'Swiggy', sector: 'Food Tech', isin: 'INE000000100', minQty: 25, available: 1977 },
-    { id: 'f2', name: 'PhonePe', sector: 'Fintech', isin: 'INE000000101', minQty: 25, available: 1050 },
-    { id: 'f3', name: 'Ather Energy', sector: 'EV', isin: 'INE000000102', minQty: 25, available: 500 },
-    { id: 'f4', name: 'Lenskart', sector: 'Retail', isin: 'INE000000103', minQty: 25, available: 800 },
-  ],
-  'Debentures': [
-    { id: 'deb1', name: 'Muthoot Finance NCD', sector: 'Finance', isin: 'INE414G07EX4', minQty: 10, available: 1000 },
-    { id: 'deb2', name: 'Shriram Transport NCD', sector: 'Finance', isin: 'INE721A07OK4', minQty: 10, available: 850 },
-  ],
-  'PMS': [
-    { id: 'pms1', name: 'Motilal Oswal NTDOP', sector: 'Multi Cap', isin: 'PMS001', minQty: 1, available: 50 },
-    { id: 'pms2', name: 'ASK IEP', sector: 'Multi Cap', isin: 'PMS002', minQty: 1, available: 25 },
-  ],
-  'Fixed Deposits': [
-    { id: 'fd1', name: 'Bajaj Finance FD', sector: 'Finance', isin: 'FD001', minQty: 1, available: 5000 },
-    { id: 'fd2', name: 'Shriram Finance FD', sector: 'Finance', isin: 'FD002', minQty: 1, available: 3000 },
-  ],
-  'Demat': [
-    { id: 'dem1', name: 'Zerodha Demat', sector: 'Brokerage', isin: 'DEM001', minQty: 1, available: 10000 },
-    { id: 'dem2', name: 'Upstox Demat', sector: 'Brokerage', isin: 'DEM002', minQty: 1, available: 8000 },
-  ],
-  'SIF': [
-    { id: 'sif1', name: 'Smart Investment Fund A', sector: 'Mixed', isin: 'SIF001', minQty: 50, available: 2000 },
-    { id: 'sif2', name: 'Smart Investment Fund B', sector: 'Mixed', isin: 'SIF002', minQty: 50, available: 1500 },
-  ],
-};
 
-function GenericStoreFlow({ clients = [], partners = [], categoryName, products = [] }) {
-  const { user } = useAuth();
-  const [step, setStep] = React.useState(1);
-  const [selectedFund, setSelectedFund] = React.useState(null);
-  const [selectedClient, setSelectedClient] = React.useState(null);
-  const [accountDetails, setAccountDetails] = React.useState('');
-  const [price, setPrice] = React.useState('');
-  const [qty, setQty] = React.useState('');
-  const [isProposalSubmitting, setIsProposalSubmitting] = React.useState(false);
-  const [mode, setMode] = React.useState('create'); // 'create' or 'history'
-  const [proposals, setProposals] = React.useState([]);
-  const [loadingProposals, setLoadingProposals] = React.useState(false);
-  const [filterStatus, setFilterStatus] = React.useState('All');
-  const [filterPartner, setFilterPartner] = React.useState('');
-  const [liveProducts, setLiveProducts] = React.useState(null);
-
-  // Fetch live Pre-IPO data from backend
-  React.useEffect(() => {
-    if (categoryName === 'Pre IPOs') {
-      const fetchLivePreIpos = async () => {
-        try {
-          const { data } = await api.get('/pre-ipo');
-          if (data && data.length > 0) {
-            setLiveProducts(data.map(ipo => ({
-              id: ipo._id,
-              _id: ipo._id,
-              name: ipo.name,
-              sector: ipo.subCategory || 'Pre-IPO',
-              isin: `INE-${ipo.code}`,
-              minQty: 10,
-              available: ipo.availableEquity,
-              price: ipo.price
-            })));
-          }
-        } catch (err) {
-          console.error('Failed to fetch live Pre-IPOs for super partner', err);
-        }
-      };
-      fetchLivePreIpos();
-    }
-  }, [categoryName]);
-
-  // Use live data if available for Pre IPOs, otherwise fallback to mock
-  const displayProducts = (categoryName === 'Pre IPOs' && liveProducts) ? liveProducts : products;
-
-  const filteredProposals = proposals.filter(p => {
-    const s = p.status?.toLowerCase() || '';
-    const isAccepted = s.includes('accepted') || s.includes('active') || s.includes('converted');
-    const isDeclined = s.includes('declined');
-
-    let matchStatus = true;
-    if (filterStatus === 'Accepted') matchStatus = isAccepted;
-    else if (filterStatus === 'Declined') matchStatus = isDeclined;
-    else if (filterStatus === 'In Progress') matchStatus = !isAccepted && !isDeclined;
-    else if (filterStatus !== 'All') matchStatus = (s === filterStatus.toLowerCase());
-
-    let matchPartner = true;
-    if (filterPartner) {
-      const clientData = clients.find(c => c.name === p.clientName);
-      const proposalPartnerId = clientData ? clientData.parent_id : null;
-      if (filterPartner === 'self') {
-        matchPartner = (!proposalPartnerId || proposalPartnerId === user?._id);
-      } else {
-        matchPartner = (proposalPartnerId === filterPartner);
-      }
-    }
-
-    return matchStatus && matchPartner;
-  });
-
-  React.useEffect(() => {
-    if (mode === 'history') {
-      const fetchProposals = async () => {
-        setLoadingProposals(true);
-        try {
-          const res = await api.get('/proposals');
-          setProposals(res.data.filter(p => p.category === categoryName));
-        } catch (err) {
-          console.error(err);
-        }
-        setLoadingProposals(false);
-      };
-      fetchProposals();
-    }
-  }, [mode, categoryName]);
-
-  const handleFundSelect = (fund) => {
-    setSelectedFund(fund);
-    setStep(2);
-  };
-
-  const handleClientSelect = (client) => {
-    setSelectedClient(client);
-    setStep(3);
-  };
-
-  const handleAccountSubmit = () => {
-    if (!accountDetails) return;
-    setStep(4);
-  };
-
-  const handleQtySubmit = () => {
-    if (!qty || isNaN(qty) || Number(qty) < selectedFund.minQty || !price) return;
-    setStep(5);
-  };
-
-  const handleConfirm = async () => {
-    try {
-      setIsProposalSubmitting(true);
-      const totalInvestment = Number(qty) * Number(price);
-      const payload = {
-        clientName: selectedClient?.name || selectedClient?.username || selectedClient?.email || 'Unknown Client',
-        serviceRequest: `${categoryName} - ${selectedFund?.name}`,
-        category: categoryName,
-        priority: 'High',
-        status: 'Proposal Sent',
-        notes: `Share Price: ₹${price} | No. of Shares: ${qty} | Total Investment: ₹${totalInvestment.toLocaleString('en-IN')} | Account Details: ${accountDetails} | ISIN: ${selectedFund?.isin}`,
-        sendToUserType: 'client'
-      };
-
-      const res = await api.post('/proposals', payload);
-      if (res.status === 201 || res.status === 200) {
-        // Also create a ticket for this proposal
-        if (selectedClient) {
-          try {
-            await api.post('/tickets', {
-              ticketNo: String(Date.now()),
-              clientId: selectedClient._id || selectedClient.id,
-              hubType: 'Store Hub',
-              subject: `${categoryName} Proposal: ${selectedFund?.name || 'Shares'}`,
-              service: `${categoryName} - ${selectedFund?.name || 'Order'}`,
-              companyName: selectedFund?.name || '',
-              priority: 'high',
-              notes: `Proposal Sent | Price: ₹${price} | Qty: ${qty} | Total: ₹${totalInvestment.toLocaleString('en-IN')} | ISIN: ${selectedFund?.isin || 'N/A'}`,
-              isin: selectedFund?.isin || 'N/A',
-              shares: Number(qty) || 0,
-              estValue: `₹${totalInvestment.toLocaleString('en-IN')}`
-            });
-          } catch (tErr) {
-            console.error('Failed to create ticket for proposal:', tErr);
-          }
-        }
-
-        // Allocate shares in real-time if this is a Pre-IPO with a DB record
-        if (categoryName === 'Pre IPOs' && selectedFund?._id) {
-          try {
-            await api.post(`/pre-ipo/${selectedFund._id}/allocate`, {
-              clientId: selectedClient?._id || selectedClient?.id,
-              clientName: selectedClient?.name || 'Unknown',
-              quantity: Number(qty)
-            });
-            // Refresh live products to show updated equity
-            const { data } = await api.get('/pre-ipo');
-            if (data && data.length > 0) {
-              setLiveProducts(data.map(ipo => ({
-                id: ipo._id,
-                _id: ipo._id,
-                name: ipo.name,
-                sector: ipo.subCategory || 'Pre-IPO',
-                isin: `INE-${ipo.code}`,
-                minQty: 10,
-                available: ipo.availableEquity,
-                price: ipo.price
-              })));
-            }
-          } catch (allocErr) {
-            console.error('Allocation error:', allocErr);
-            alert('Proposal created but allocation failed: ' + (allocErr.response?.data?.message || allocErr.message));
-          }
-        }
-        alert("Proposal shared with client successfully!");
-        setStep(1);
-        setSelectedFund(null);
-        setSelectedClient(null);
-        setAccountDetails('');
-        setPrice('');
-        setQty('');
-      } else {
-        alert("Failed to confirm order.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Error confirming order.");
-    } finally {
-      setIsProposalSubmitting(false);
-    }
-  };
-
-  return (
-    <div style={{ paddingBottom: '40px', color: '#fff' }}>
-      {/* Top Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '32px' }}>
-        {[
-          { label: 'AVAILABLE FUNDS', val: 4, color: '#3b82f6' },
-          { label: 'REGISTERED CLIENTS', val: clients.length || 10, color: '#22c55e' },
-          { label: 'DEPARTMENTS', val: 1, color: '#a855f7' },
-          { label: 'ORDERS TODAY', val: 21, color: '#f97316' },
-        ].map((s, i) => (
-          <div key={i} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderLeft: `3px solid ${s.color}`, borderRadius: '12px', padding: '16px 20px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.05em', marginBottom: '8px' }}>{s.label}</div>
-            <div style={{ fontSize: '24px', fontWeight: 800 }}>{s.val}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'flex', gap: '16px', marginBottom: '32px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '12px' }}>
-        <button onClick={() => setMode('create')} style={{ background: 'transparent', border: 'none', color: mode === 'create' ? '#22c55e' : 'var(--text-muted)', fontSize: '15px', fontWeight: mode === 'create' ? 800 : 600, cursor: 'pointer', borderBottom: mode === 'create' ? '2px solid #22c55e' : 'none', paddingBottom: '12px', marginBottom: '-14px' }}>
-          Create New Proposal
-        </button>
-        <button onClick={() => setMode('history')} style={{ background: 'transparent', border: 'none', color: mode === 'history' ? '#22c55e' : 'var(--text-muted)', fontSize: '15px', fontWeight: mode === 'history' ? 800 : 600, cursor: 'pointer', borderBottom: mode === 'history' ? '2px solid #22c55e' : 'none', paddingBottom: '12px', marginBottom: '-14px' }}>
-          History & Status
-        </button>
-      </div>
-
-      {mode === 'history' ? (
-        <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '24px' }}>
-          <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '24px' }}>{categoryName} Proposals</h3>
-          <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
-            {['All', 'In Progress', 'Accepted', 'Declined'].map(status => (
-              <button
-                key={status}
-                onClick={() => setFilterStatus(status)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '20px',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: filterStatus === status ? 'none' : '1px solid rgba(255,255,255,0.1)',
-                  background: filterStatus === status ? '#22c55e' : 'transparent',
-                  color: filterStatus === status ? '#fff' : 'var(--text-muted)',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                {status}
-              </button>
-            ))}
-
-            <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.1)', margin: '0 8px' }}></div>
-
-            <select
-              value={filterPartner || ''}
-              onChange={(e) => setFilterPartner(e.target.value)}
-              style={{
-                background: 'rgba(0,0,0,0.2)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '8px',
-                padding: '8px 16px',
-                color: '#fff',
-                outline: 'none',
-                cursor: 'pointer',
-                fontSize: '13px'
-              }}
-            >
-              <option value="">All Partners</option>
-              <option value="self">My Clients</option>
-              {partners.filter(p => p.role === 'partner').map(p => (
-                <option key={p._id} value={p._id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-          {loadingProposals ? (
-            <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px 0' }}>Loading history...</div>
-          ) : filteredProposals.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '40px 0', background: 'rgba(255,255,255,0.01)', borderRadius: '12px' }}>No proposals match the current filter.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {filteredProposals.map((p, i) => {
-                const isAccepted = p.status?.toLowerCase().includes('accept');
-                const isDeclined = p.status?.toLowerCase().includes('declin');
-                const badgeColor = isAccepted ? '#10b981' : isDeclined ? '#ef4444' : '#f59e0b';
-
-                return (
-                  <div key={p._id || i} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '12px', padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <div style={{ fontSize: '16px', fontWeight: 800, marginBottom: '8px' }}>{p.serviceRequest}</div>
-                      <div style={{ fontSize: '14px', color: 'var(--text)', marginBottom: '8px', fontWeight: 600 }}>Client: <span style={{ color: '#fff', fontWeight: 800 }}>{p.clientName}</span></div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5, maxWidth: '600px' }}>{p.notes}</div>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
-                      <div style={{ background: `${badgeColor}20`, color: badgeColor, border: `1px solid ${badgeColor}40`, padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 800 }}>
-                        {p.status}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                        {new Date(p.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : (
-        <>
-          {step > 1 && (
-            <button onClick={() => setStep(step - 1)} style={{ background: 'transparent', border: 'none', color: '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px' }}>
-              <ArrowLeft size={16} /> Back
-            </button>
-          )}
-
-          {/* Stepper */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '40px', position: 'relative', overflowX: 'auto', paddingBottom: '10px' }}>
-            <div style={{ position: 'absolute', top: '50%', left: '0', right: '0', height: '2px', background: 'rgba(255,255,255,0.1)', zIndex: 0 }} />
-            {[
-              { num: 1, label: 'Select Fund' },
-              { num: 2, label: 'Choose Client' },
-              { num: 3, label: 'Account Details' },
-              { num: 4, label: 'Set Price & Quantity' },
-              { num: 5, label: 'Proposal Summary' }
-            ].map(s => {
-              const isActive = step === s.num;
-              const isDone = step > s.num;
-              return (
-                <div key={s.num} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--bg)', padding: '0 12px', position: 'relative', zIndex: 1, whiteSpace: 'nowrap' }}>
-                  <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: isDone ? '#22c55e' : isActive ? 'transparent' : 'rgba(255,255,255,0.1)', border: isActive ? '1px solid #a855f7' : 'none', color: isDone ? '#000' : isActive ? '#a855f7' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 800 }}>
-                    {isDone ? '✓' : s.num}
-                  </div>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: isDone ? '#22c55e' : isActive ? '#a855f7' : 'rgba(255,255,255,0.4)' }}>{s.label}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Content based on Step */}
-          {step === 1 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
-              {displayProducts.map(fund => (
-                <div key={fund.id} onClick={() => handleFundSelect(fund)} style={{ background: 'rgba(255,255,255,0.02)', border: `1px solid rgba(255,255,255,0.1)`, borderRadius: '16px', padding: '24px', cursor: 'pointer', transition: 'all 0.2s' }} className="pre-ipo-card">
-                  <style>{`
-                .pre-ipo-card:hover { border-color: #22c55e !important; }
-              `}</style>
-                  <div style={{ fontSize: '20px', fontWeight: 800, marginBottom: '4px' }}>{fund.name}</div>
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>{fund.sector}</div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', paddingBottom: '12px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>IDENTIFIER (ISIN)</span>
-                    <span style={{ fontSize: '13px', fontWeight: 800 }}>{fund.isin}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>MIN QTY</span>
-                    <span style={{ fontSize: '13px', fontWeight: 800 }}>{fund.minQty} units</span>
-                  </div>
-
-                  <div style={{ color: '#22c55e', fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    Choose Client <ArrowRight size={16} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {step === 2 && (
-            <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '32px' }}>
-              <h3 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '24px' }}>Select Client for {selectedFund?.name}</h3>
-
-              <div style={{ display: 'grid', gap: '12px', maxHeight: '400px', overflowY: 'auto', paddingRight: '8px' }}>
-                {clients.map((c, i) => {
-                  return (
-                    <div key={i} onClick={() => handleClientSelect(c)} style={{ padding: '16px 20px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} className="pre-ipo-client">
-                      <style>{`.pre-ipo-client:hover { background: rgba(255,255,255,0.08) !important; }`}</style>
-                      <div>
-                        <span style={{ fontWeight: 700, display: 'block' }}>{c.name || c.username || c.email}</span>
-                      </div>
-                      <ArrowRight size={16} color="#22c55e" />
-                    </div>
-                  )
-                })}
-                {clients.length === 0 && (
-                  <div style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>No clients found. Please add a client first.</div>
-                )}
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '24px' }}>
-                <button onClick={() => setStep(1)} style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '14px 24px', fontSize: '14px', fontWeight: 800, cursor: 'pointer' }}>Back to Products</button>
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '32px', maxWidth: '600px' }}>
-              <div style={{ fontSize: '18px', fontWeight: 800, marginBottom: '4px' }}>Account Details</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '32px' }}>Enter client's demat or holding account details for {selectedFund?.name}</div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '8px' }}>ACCOUNT DETAILS / BOID</label>
-                  <input type="text" value={accountDetails} onChange={e => setAccountDetails(e.target.value)} placeholder="Enter Demat ID or equivalent" style={{ width: '100%', background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '14px 20px', color: '#fff', fontSize: '15px', outline: 'none' }} onFocus={e => e.target.style.borderColor = '#a855f7'} onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.2)'} />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '16px', marginTop: '40px' }}>
-                <button onClick={() => setStep(2)} style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '14px 24px', fontSize: '14px', fontWeight: 800, cursor: 'pointer' }}>Back</button>
-                <button onClick={handleAccountSubmit} disabled={!accountDetails} style={{ background: '#a855f7', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px 24px', fontSize: '14px', fontWeight: 800, cursor: (!accountDetails) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '8px', opacity: (!accountDetails) ? 0.5 : 1 }}>
-                  Continue <ArrowRight size={16} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '32px', maxWidth: '600px' }}>
-              <div style={{ fontSize: '18px', fontWeight: 800, marginBottom: '4px' }}>Set Price & Quantity</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '32px' }}>{categoryName} • {selectedFund?.name}</div>
-
-              <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '8px' }}>SHARE PRICE (₹)</label>
-                  <input type="number" value={price} onChange={e => setPrice(e.target.value)} placeholder="e.g. 6" style={{ width: '100%', background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '14px 20px', color: '#fff', fontSize: '16px', outline: 'none' }} onFocus={e => e.target.style.borderColor = '#a855f7'} onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.2)'} />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '8px' }}>NO. OF SHARES</label>
-                  <input type="number" value={qty} onChange={e => setQty(e.target.value)} placeholder={`Min: ${selectedFund?.minQty}`} style={{ width: '100%', background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '14px 20px', color: '#fff', fontSize: '16px', outline: 'none' }} onFocus={e => e.target.style.borderColor = '#a855f7'} onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.2)'} />
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px' }}>Available: {selectedFund?.available}</div>
-                </div>
-              </div>
-
-              {(price && qty) && (
-                <div style={{ marginTop: '24px', padding: '16px', background: 'rgba(168, 85, 247, 0.1)', border: '1px solid rgba(168, 85, 247, 0.3)', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '13px', color: '#d8b4fe', fontWeight: 700 }}>Total Investment</span>
-                  <span style={{ fontSize: '18px', color: '#fff', fontWeight: 800 }}>₹{(Number(price) * Number(qty)).toLocaleString('en-IN')}</span>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '16px', marginTop: '40px' }}>
-                <button onClick={() => setStep(3)} style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '12px', padding: '14px 24px', fontSize: '14px', fontWeight: 800, cursor: 'pointer' }}>Back</button>
-                <button onClick={handleQtySubmit} disabled={!qty || !price || Number(qty) < selectedFund?.minQty} style={{ background: '#a855f7', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px 24px', fontSize: '14px', fontWeight: 800, cursor: (!qty || !price || Number(qty) < selectedFund?.minQty) ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '8px', opacity: (!qty || !price || Number(qty) < selectedFund?.minQty) ? 0.5 : 1 }}>
-                  Continue <ArrowRight size={16} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === 5 && (
-            <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '32px', maxWidth: '600px' }}>
-              <h3 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '4px' }}>Proposal Summary</h3>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '32px' }}>Please Check & Confirm the Proposal before sending</p>
-
-              <div style={{ background: '#fff', color: '#000', borderRadius: '12px', padding: '24px', marginBottom: '32px' }}>
-                {/* Client Info */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px', paddingBottom: '24px', borderBottom: '1px solid #e5e7eb' }}>
-                  <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#fca5a5', color: '#991b1b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', fontWeight: 800 }}>
-                    {selectedClient?.name ? selectedClient.name.charAt(0).toUpperCase() : 'C'}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827' }}>{selectedClient?.name || selectedClient?.username || 'Unknown Client'}</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>{selectedClient?.phone || '(+91) 0000000000'}</div>
-                    <div style={{ fontSize: '12px', color: '#9ca3af' }}>{selectedClient?.email || 'email@example.com'}</div>
-                  </div>
-                </div>
-
-                {/* Fund Info */}
-                <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827', marginBottom: '24px' }}>
-                  {selectedFund?.name}
-                </div>
-
-                {/* Price & Qty */}
-                <div style={{ display: 'flex', gap: '48px', marginBottom: '24px', paddingBottom: '24px', borderBottom: '1px solid #e5e7eb' }}>
-                  <div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Share Price</div>
-                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827' }}>{price}</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>No. of Shares</div>
-                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827' }}>{qty}</div>
-                  </div>
-                </div>
-
-                {/* Total Investment & Share button */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                  <div>
-                    <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '4px' }}>Total Investment</div>
-                    <div style={{ fontSize: '20px', fontWeight: 900, color: '#111827' }}>₹{(Number(price) * Number(qty)).toLocaleString('en-IN')}</div>
-                  </div>
-                  <button onClick={handleConfirm} disabled={isProposalSubmitting} style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '8px', padding: '12px 24px', fontSize: '14px', fontWeight: 700, cursor: isProposalSubmitting ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '8px', opacity: isProposalSubmitting ? 0.7 : 1, transition: 'background 0.2s' }} onMouseEnter={e => e.currentTarget.style.background = '#6d28d9'} onMouseLeave={e => e.currentTarget.style.background = '#7c3aed'}>
-                    {isProposalSubmitting ? 'Sharing...' : 'Share Proposal →'}
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-                <button onClick={() => setStep(4)} style={{ background: 'transparent', color: '#fff', border: 'none', padding: '8px 0', fontSize: '14px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  ← Back to Set Price & Quantity
-                </button>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   TAB: STORE
-════════════════════════════════════════════════════════════════ */
-function StoreTab({ clients = [], partners = [] }) {
-  const [activeCategory, setActiveCategory] = useState('Home');
-  const PORTFOLIOS = [
-    { id: 1, title: 'Aggressive Mutual Fund Basket', badge: 'Top Choice for SIP', risk: 'High', duration: '5+ Years', return: 'High', iconBg: '#fecaca', iconColor: '#ef4444' },
-    { id: 2, title: 'Moderate Mutual Fund Basket', badge: null, risk: 'Moderately High', duration: '5+ Years', return: 'Moderately High', iconBg: '#fef08a', iconColor: '#eab308', active: true },
-    { id: 3, title: 'Conservative Mutual Fund Basket', badge: null, risk: 'Moderate', duration: '3+ Years', return: 'Moderate', iconBg: '#bbf7d0', iconColor: '#22c55e' },
-  ];
-
-  const PRODUCTS = [
-    { id: 1, title: 'ShriRam Finance Fixed Deposit', sub: 'Earn up to 9.40% p.a. with minimum ₹5,000 inv...', avatar: 'SF', bg: '#fef08a', color: '#854d0e' },
-    { id: 2, title: 'Bajaj Finance Fixed Deposit', sub: 'Earn up to 8.85% p.a. with minimum ₹15,000 in...', avatar: 'BF', bg: '#e0f2fe', color: '#0369a1' },
-    { id: 3, title: 'Term Life Insurance', sub: 'Coverage from ₹1 Cr with affordable premiums ...', avatar: 'TL', bg: '#f3e8ff', color: '#7e22ce' },
-  ];
-
-  return (
-    <div style={{ paddingBottom: '40px' }}>
-      {/* Search Header */}
-      <div style={{ background: 'linear-gradient(135deg, rgba(30,41,59,0.8), rgba(15,23,42,0.9))', borderRadius: '24px', padding: '48px 40px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: '32px', border: '1px solid var(--border)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: '-10%', left: '-5%', width: '150px', height: '150px', background: 'rgba(34, 197, 94, 0.05)', borderRadius: '50%' }}></div>
-        <div style={{ position: 'absolute', bottom: '-20%', right: '-5%', width: '250px', height: '250px', background: 'rgba(139, 92, 246, 0.05)', borderRadius: '50%' }}></div>
-
-        <h2 style={{ fontSize: '28px', fontWeight: 800, color: '#fff', marginBottom: '24px', position: 'relative', zIndex: 1 }}>Wealtharth Store</h2>
-        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '14px 20px', display: 'flex', alignItems: 'center', gap: '12px', width: '100%', maxWidth: '600px', position: 'relative', zIndex: 1 }}>
-          <Search size={18} color="rgba(255,255,255,0.4)" />
-          <input placeholder="Search products, mutual funds, insurance..." style={{ background: 'transparent', border: 'none', color: '#fff', width: '100%', outline: 'none', fontSize: '15px' }} />
-        </div>
-      </div>
-
-      {/* Navigation Pills */}
-      <div style={{ display: 'flex', gap: '12px', overflowX: 'auto', paddingBottom: '16px', marginBottom: '32px' }}>
-        <button onClick={() => setActiveCategory('Home')} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: activeCategory === 'Home' ? 'rgba(34, 197, 94, 0.1)' : 'transparent', border: `1px solid ${activeCategory === 'Home' ? '#22c55e' : 'rgba(255,255,255,0.1)'}`, borderRadius: '24px', color: activeCategory === 'Home' ? '#4ade80' : 'var(--text-muted)', fontSize: '13px', fontWeight: activeCategory === 'Home' ? 700 : 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-          <Home size={16} /> Home
-        </button>
-        {['Mutual Funds', 'Insurance', 'Pre IPOs', 'Debentures', 'PMS', 'Fixed Deposits', 'Demat', 'SIF'].map((tab, i) => {
-          const isActive = activeCategory === tab;
-          return (
-            <button key={i} onClick={() => setActiveCategory(tab)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: isActive ? 'rgba(34, 197, 94, 0.1)' : 'transparent', border: `1px solid ${isActive ? '#22c55e' : 'rgba(255,255,255,0.1)'}`, borderRadius: '24px', color: isActive ? '#4ade80' : 'var(--text-muted)', fontSize: '13px', fontWeight: isActive ? 700 : 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              {tab === 'Mutual Funds' ? <TrendingUp size={14} /> : tab === 'Insurance' ? <Shield size={14} /> : tab === 'Pre IPOs' ? <BarChart3 size={14} /> : tab === 'Debentures' ? <Briefcase size={14} /> : tab === 'PMS' ? <CheckCircle2 size={14} /> : tab === 'Fixed Deposits' ? <Layout size={14} /> : tab === 'Demat' ? <FileText size={14} /> : <CheckSquare size={14} />} {tab}
-            </button>
-          );
-        })}
-      </div>
-
-      {activeCategory === 'Home' ? (
-        <>
-
-          {/* Portfolios Section */}
-          <div style={{ marginBottom: '40px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Wealtharth Portfolios</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>Expert-curated investment portfolios</p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-              {PORTFOLIOS.map(port => (
-                <div key={port.id} style={{ background: 'var(--card)', border: `1px solid ${port.active ? '#22c55e' : 'var(--border)'}`, borderRadius: '16px', padding: '24px', position: 'relative' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: '24px' }}>
-                    <div style={{ width: '54px', height: '54px', borderRadius: '16px', background: port.iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: port.iconColor, flexShrink: 0 }}>
-                      <TrendingUp size={24} />
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text)', marginBottom: '6px', lineHeight: 1.3 }}>{port.title}</div>
-                      {port.badge && <span style={{ display: 'inline-block', background: '#fff', color: '#1e3a8a', fontSize: '10px', fontWeight: 800, padding: '4px 10px', borderRadius: '20px' }}>{port.badge}</span>}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-                    <div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }}>Risk</div>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text)' }}>{port.risk}</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }}>Duration</div>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text)' }}>{port.duration}</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }}>Return</div>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text)' }}>{port.return}</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Popular Products */}
-          <div>
-            <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px' }}>Popular Products</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>Top products from Wealtharth Store</p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-              {PRODUCTS.map(prod => (
-                <div key={prod.id} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-                  <div style={{ width: '54px', height: '54px', borderRadius: '16px', background: prod.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: prod.color, fontSize: '16px', fontWeight: 800, flexShrink: 0 }}>
-                    {prod.avatar}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text)', marginBottom: '4px', lineHeight: 1.3 }}>{prod.title}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.4 }}>{prod.sub}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      ) : (
-        <GenericStoreFlow
-          clients={clients}
-          partners={partners}
-          categoryName={activeCategory}
-          products={STORE_MOCK_DATA[activeCategory] || []}
-        />
-      )}
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════
    TAB: MY EMPLOYEES
 ════════════════════════════════════════════════════════════════ */
-const MOCK_EMPLOYEES = [];
+
+// A different, hard to guess first password for every new employee
+const makePassword = () => {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint32Array(12));
+  return Array.from(bytes, b => letters[b % letters.length]).join('');
+};
 
 function AddEmployeeModal({ onClose, onAdd, clients = [] }) {
   const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'Operations Mgr', department: 'Operations', aadhar: '', parent_id: '' });
+  const [created, setCreated] = useState(null);
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.phone) return;
+    const password = makePassword();
 
     try {
       const res = await api.post('/users', {
         name: form.name,
         email: form.email,
         phone: form.phone,
-        password: 'Password123!',
+        password,
         role: 'employee',
         department: form.department,
         designation: form.role,
@@ -2850,7 +1903,7 @@ function AddEmployeeModal({ onClose, onAdd, clients = [] }) {
 
       if (res.status === 201 || res.status === 200) {
         onAdd(); // Refresh list from server
-        onClose();
+        setCreated({ email: form.email, password });
       } else {
         alert('Failed to add employee');
       }
@@ -2859,6 +1912,20 @@ function AddEmployeeModal({ onClose, onAdd, clients = [] }) {
       alert(err.response?.data?.message || 'Error while adding employee');
     }
   };
+
+  if (created) {
+    return (
+      <div className="modal-overlay open">
+        <div className="modal" style={{ maxWidth: 460, background: 'var(--card)', padding: 32 }}>
+          <div className="modal-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 12 }}>Employee added</div>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 16px' }}>Give these login details to the employee. The password is shown only this one time.</p>
+          <p style={{ margin: '0 0 6px', color: 'var(--text)' }}>Email: <strong>{created.email}</strong></p>
+          <p style={{ margin: '0 0 24px', color: 'var(--text)' }}>Password: <strong data-testid="new-password" style={{ fontFamily: 'monospace', userSelect: 'all' }}>{created.password}</strong></p>
+          <button type="button" onClick={onClose} style={{ padding: '12px 24px', background: '#22c55e', border: 'none', borderRadius: 10, color: '#fff', fontWeight: 700, cursor: 'pointer' }}>Done</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="modal-overlay open" onClick={e => e.target === e.currentTarget && onClose()}>
@@ -2953,7 +2020,7 @@ function EmployeesTab({ clients = [] }) {
         email: emp.email,
         phone: emp.phone || '—',
         role: emp.designation || emp.role || 'Employee',
-        status: emp.is_active !== false ? 'Active' : 'On Leave',
+        status: emp.is_active !== false ? 'Active' : 'Inactive',
         joined: new Date(emp.createdAt || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
         clientName: emp.clientName || '',
         department: emp.department || '—',
@@ -2996,7 +2063,7 @@ function EmployeesTab({ clients = [] }) {
           { title: 'Total Employees', value: employees.length, icon: Users, color: '#22c55e', bg: 'rgba(34, 197, 94,0.1)' },
           { title: 'Active', value: employees.filter(e => e.status === 'Active').length, icon: CheckCircle2, color: '#22c55e', bg: 'rgba(34,197,94,0.1)' },
           { title: 'Pending Onboarding', value: employees.filter(e => e.status === 'Pending').length, icon: Clock, color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
-          { title: 'On Leave', value: employees.filter(e => e.status === 'On Leave').length, icon: AlertCircle, color: '#ef4444', bg: 'rgba(239,68,68,0.1)' }
+          { title: 'Inactive', value: employees.filter(e => e.status === 'Inactive').length, icon: AlertCircle, color: '#ef4444', bg: 'rgba(239,68,68,0.1)' }
         ].map((stat, i) => (
           <div key={i} style={{ background: 'var(--card)', borderRadius: '16px', border: '1px solid var(--border)', padding: '24px', display: 'flex', alignItems: 'flex-start', gap: '16px', transition: '0.2s', cursor: 'pointer' }} onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.2)'; e.currentTarget.style.borderColor = 'rgba(34, 197, 94,0.5)' }} onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.borderColor = 'var(--border)' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: stat.color }}>
@@ -3017,7 +2084,7 @@ function EmployeesTab({ clients = [] }) {
             <input placeholder="Search employees..." value={search} onChange={e => setSearch(e.target.value)} style={{ background: 'transparent', border: 'none', color: 'var(--text)', width: '100%', outline: 'none', fontSize: '13px' }} />
           </div>
           <div style={{ display: 'flex', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)', borderRadius: '12px', padding: '4px' }}>
-            {['All', 'Active', 'Pending', 'On Leave'].map(f => (
+            {['All', 'Active', 'Pending', 'Inactive'].map(f => (
               <button key={f} onClick={() => setFilterStatus(f)} style={{ padding: '8px 16px', background: filterStatus === f ? 'rgba(34, 197, 94,0.1)' : 'transparent', border: 'none', borderRadius: '8px', color: filterStatus === f ? '#fff' : 'var(--text-muted)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: '0.2s' }}>
                 {f}
               </button>
@@ -3320,7 +2387,7 @@ function TicketsTab({ tickets: initialTickets = [], clients = [], onNavigate }) 
   }, [tickets, selectedTicket]);
 
   React.useEffect(() => {
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
     socket.on('ticket_created', (data) => {
       if (!data) return;
       const clientId = normalizeClientId(data.client || data.clientId);
@@ -3687,119 +2754,6 @@ function TicketsTab({ tickets: initialTickets = [], clients = [], onNavigate }) 
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   TAB: ANALYTICS
-════════════════════════════════════════════════════════════════ */
-function AnalyticsTab({ leads = [], tickets = [] }) {
-  const totalLeads = leads.length;
-  const convertedLeads = leads.filter(l => l.status === 'converted').length;
-  const conversionRate = totalLeads > 0 ? Math.round((convertedLeads / totalLeads) * 100) : 0;
-  const total = tickets.length || 0;
-
-  const funnelData = [
-    { label: 'New', val: leads.filter(l => l.status === 'new' || !l.status).length, color: '#22c55e' },
-    { label: 'In Discussion', val: leads.filter(l => l.status === 'in_discussion').length, color: '#f59e0b' },
-    { label: 'Converted', val: convertedLeads, color: '#22c55e' },
-    { label: 'Not Interested', val: leads.filter(l => l.status === 'not_interested').length, color: '#ef4444' },
-  ];
-
-  const verticalData = [
-    { label: 'Claim Hub', tickets: 3, color: '#7c3aed' },
-    { label: 'Service Hub', tickets: 2, color: '#0891b2' },
-    { label: 'Store', tickets: 1, color: '#d97706' },
-  ];
-
-  const monthly = [
-    { month: 'FEB', val: 1 },
-    { month: 'MAR', val: 2 },
-    { month: 'APR', val: 3 },
-  ];
-  const maxVal = Math.max(...monthly.map(m => m.val));
-
-  return (
-    <>
-      <InfoBanner
-        color="#22c55e"
-        title="Partner Analytics"
-        body="All metrics are strictly scoped to your partner data only. No cross-partner visibility."
-        Icon={BarChart3}
-      />
-
-      <div className="stats-row cols-4" style={{ marginBottom: 28 }}>
-        <StatCard label="Total Leads" value={MOCK_LEADS.length} icon={<Target size={18} />} trend="↑ 3 this month" color="#22c55e" delay={0.05} />
-        <StatCard label="Conversion Rate" value={`${conversionRate}%`} icon={<TrendingUp size={18} />} trend="2 of 6 leads" color="#22c55e" delay={0.1} />
-        <StatCard label="Total Tickets" value={total} icon={<ClipboardCheck size={18} />} trend="3 verticals" color="#7c3aed" delay={0.15} />
-        <StatCard label="Completed Tickets" value="2" icon={<CheckCircle2 size={18} />} trend="33% completion rate" color="#f59e0b" delay={0.2} />
-      </div>
-
-      <div className="grid-2" style={{ marginBottom: 24 }}>
-        {/* Lead Funnel */}
-        <div className="card" style={{ padding: 28 }}>
-          <div className="card-title" style={{ fontSize: 16, marginBottom: 6 }}>Lead Status Breakdown</div>
-          <div className="card-sub" style={{ marginBottom: 24 }}>Distribution across pipeline stages</div>
-          {funnelData.map(({ label, val, color }) => (
-            <div key={label} className="chart-bar-row">
-              <div className="chart-bar-label" style={{ width: 130 }}>{label}</div>
-              <div className="chart-bar-track">
-                <div className="chart-bar-fill" style={{ width: `${(val / MOCK_LEADS.length) * 100}%`, background: `linear-gradient(90deg,${color}90,${color})` }} />
-              </div>
-              <div className="chart-bar-val">{val}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Vertical Breakdown */}
-        <div className="card" style={{ padding: 28 }}>
-          <div className="card-title" style={{ fontSize: 16, marginBottom: 6 }}>Tickets by Vertical</div>
-          <div className="card-sub" style={{ marginBottom: 24 }}>Which services drive most business</div>
-          {verticalData.map(({ label, tickets, color }) => (
-            <div key={label} className="chart-bar-row">
-              <div className="chart-bar-label">{label}</div>
-              <div className="chart-bar-track">
-                <div className="chart-bar-fill" style={{ width: `${(tickets / total) * 100}%`, background: `linear-gradient(90deg,${color}90,${color})` }} />
-              </div>
-              <div className="chart-bar-val">{tickets}</div>
-            </div>
-          ))}
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 20 }}>
-            {verticalData.map(v => (
-              <div key={v.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: v.color }} />
-                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{v.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Monthly lead volume */}
-      <div className="card" style={{ padding: 28 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 }}>
-          <div>
-            <div className="card-title" style={{ fontSize: 16 }}>Monthly Lead Volume</div>
-            <div className="card-sub">Leads generated per month (your scope)</div>
-          </div>
-          <span style={{ padding: '6px 14px', background: 'rgba(34,197,94,0.12)', color: '#15803d', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
-            ↑ 50% growth
-          </span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, height: 160 }}>
-          {monthly.map(({ month, val }) => (
-            <div key={month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)' }}>{val}</div>
-              <div style={{
-                width: '100%', borderRadius: '8px 8px 0 0', position: 'relative', overflow: 'hidden',
-                height: `${(val / maxVal) * 130}px`,
-                background: 'linear-gradient(to top, #166534, #22c55e)',
-              }} />
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>{month}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
-  );
-}
 
 /* ─── Shared Info Banner ────────────────────────────────────── */
 function InfoBanner({ color, title, body, Icon }) {
@@ -3832,7 +2786,7 @@ function InfoBanner({ color, title, body, Icon }) {
    SIDEBAR & TOPBAR FOR PARTNER
 ════════════════════════════════════════════════════════════════ */
 const getNavItems = (stats) => [
-  { id: 'overview', label: 'Home', icon: Home, section: 'DASHBOARD', badge: 5 },
+  { id: 'overview', label: 'Home', icon: Home, section: 'DASHBOARD' },
   { id: 'leads', label: 'Lead Centre', icon: Layout, section: 'DASHBOARD' },
   { id: 'activity', label: 'Activity Log', icon: Activity, section: 'DASHBOARD' },
 
@@ -3840,12 +2794,12 @@ const getNavItems = (stats) => [
   { id: 'employees', label: 'My Employee', icon: UserPlus, section: 'PEOPLE', badge: stats?.employees !== undefined ? stats.employees : 0 },
   { id: 'partners', label: 'My Partners', icon: Users2, section: 'PEOPLE', badge: stats?.partners !== undefined ? stats.partners : 0 },
 
-  { id: 'tickets', label: 'Service Hub', icon: Settings, section: 'OPERATIONS', badge: 5 },
+  { id: 'tickets', label: 'Service Hub', icon: Settings, section: 'OPERATIONS', badge: stats?.openTickets || 0 },
   { id: 'claim-hub', label: 'Claim Hub', icon: Scale, section: 'OPERATIONS' },
   { id: 'store', label: 'Wealth Store', icon: ShoppingBag, section: 'OPERATIONS' },
   { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag, section: 'OPERATIONS' },
 
-  { id: 'task', label: 'Task', icon: CheckSquare, section: 'APPS & TOOLS', badge: 8 },
+  { id: 'task', label: 'Task', icon: CheckSquare, section: 'APPS & TOOLS', badge: stats?.openTickets || 0 },
   { id: 'calendar', label: 'Calendar', icon: Calendar, section: 'APPS & TOOLS' },
   { id: 'document', label: 'Document', icon: FileText, section: 'APPS & TOOLS' },
   { id: 'automation', label: 'Automation', icon: GitMerge, section: 'APPS & TOOLS', badge: 'Soon', badgeColor: '#facc15', badgeBg: 'rgba(250, 204, 21, 0.15)' },
@@ -3942,7 +2896,7 @@ const PAGE_META = {
 };
 
 const PartnerTopbar = ({ page, setPage, onLogout }) => {
-  const meta = PAGE_META[page] || PAGE_META.overview;
+  const meta = PAGE_META[page] || { title: getNavItems().find(i => i.id === page)?.label || (page === 'profile' ? 'My Profile' : page === 'client_profile' ? 'Client' : 'Dashboard'), sub: '' };
   const { theme, toggleTheme } = useTheme();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -3973,7 +2927,7 @@ const PartnerTopbar = ({ page, setPage, onLogout }) => {
 
   useEffect(() => {
     fetchLogs();
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
 
     const handleRealtimeUpdate = (data) => {
       setUnreadCount(prev => prev + 1);
@@ -4136,7 +3090,7 @@ const PartnerTopbar = ({ page, setPage, onLogout }) => {
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
                     <Mail size={13} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.email || 'partner@myclaim.com'}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.email || '—'}</span>
                   </div>
                 </div>
               </div>
@@ -4269,8 +3223,8 @@ const PartnerTopbar = ({ page, setPage, onLogout }) => {
 /* ── PARTNER PROFILE VIEW COMPONENT ── */
 const PartnerProfileView = ({ user }) => {
   const name = user?.name || 'Partner User';
-  const email = user?.email || 'partner@myclaim.com';
-  const mobile = user?.phone || '+91 9924261499';
+  const email = user?.email || '—';
+  const mobile = user?.phone || '—';
 
   return (
     <div style={{
@@ -4449,7 +3403,7 @@ export default function SuperPartnerDashboard() {
 
   React.useEffect(() => {
     if (!user?.token) return;
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
 
     const refreshData = async () => {
       try {
@@ -4500,31 +3454,25 @@ export default function SuperPartnerDashboard() {
     converted: dbData.leads.filter(l => l.status === 'converted').length,
     clients: dbData.clients.length,
     employees: dbData.employees.length,
-    tickets: dbData.tickets.length
+    tickets: dbData.tickets.length,
+    openTickets: dbData.tickets.filter(t => ['active', 'in_process'].includes(t.status)).length
   };
-
-  const recentLeadsFormatted = dbData.leads.slice(0, 4).map(l => ({
-    id: l._id,
-    name: l.name,
-    service: l.serviceInterest || 'N/A',
-    status: l.status === 'converted' ? 'Converted' : l.status === 'in_discussion' ? 'In Discussion' : 'New'
-  }));
 
   const renderPage = () => {
     if (dbData.loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>Synchronizing dashboard data...</div>;
 
     switch (page) {
       case 'profile': return <PartnerProfileView user={user} />;
-      case 'overview': return <OverviewTab onNavigate={setPage} stats={dashboardStats} recentLeads={recentLeadsFormatted} clients={dbData.clients} />;
+      case 'overview': return <PartnerHome leads={dbData.leads} clients={dbData.clients} tickets={dbData.tickets} onNavigate={setPage} />;
       case 'leads': return <LeadsTab />;
       case 'clients': return <ClientsTab onNavigateToClient={(id) => { setSelectedClientId(id); setPage('client_profile'); }} partners={dbData.users.filter(u => u.role === 'partner' || u.role === 'super_partner')} selectedPartnerId={selectedPartnerForClients} onClearPartnerFilter={() => setSelectedPartnerForClients(null)} onPartnerFilterChange={setSelectedPartnerForClients} />;
       case 'client_profile': return <ClientProfile idProp={selectedClientId} onClose={() => setPage('clients')} />;
       case 'employees': return <EmployeesTab clients={dbData.clients} />;
       case 'partners': return <PartnersTab partners={dbData.users.filter(u => u.role === 'partner')} onViewClients={(id) => { setSelectedPartnerForClients(id); setPage('clients'); }} />;
       case 'store': return <WealthManagementStore />;
-      case 'marketplace': return <StoreTab clients={dbData.clients} partners={dbData.users} />;
-      case 'task': return <TaskTab />;
-      case 'calendar': return <CalendarTab />;
+      case 'marketplace': return <PartnerStore clients={dbData.clients} partners={dbData.users.filter(u => u.role === 'partner')} />;
+      case 'task': return <TaskTab tickets={dbData.tickets} />;
+      case 'calendar': return <CalendarTab tickets={dbData.tickets} />;
       case 'document': return <DocumentTab />;
       case 'calculator': return <CalculatorTab />;
       case 'academy': return <AcademyTab />;
@@ -4539,8 +3487,7 @@ export default function SuperPartnerDashboard() {
         />;
       case 'tickets': return <PartnerServiceHubTab type="service" onTicketCreated={() => setPage('activity')} />;
       case 'claim-hub': return <PartnerServiceHubTab type="claim" onTicketCreated={() => setPage('activity')} />;
-      case 'analytics': return <AnalyticsTab leads={dbData.leads} tickets={dbData.tickets} />;
-      default: return <OverviewTab onNavigate={setPage} stats={dashboardStats} recentLeads={recentLeadsFormatted} clients={dbData.clients} />;
+      default: return <PartnerHome leads={dbData.leads} clients={dbData.clients} tickets={dbData.tickets} onNavigate={setPage} />;
     }
   };
 

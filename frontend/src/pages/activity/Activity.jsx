@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Download, Clock, User, ShieldCheck, Activity as ActivityIcon, Filter } from 'lucide-react';
-import { io } from 'socket.io-client';
 import api from '../../services/api';
-import { SOCKET_URL } from '../../hooks/useSocket';
+import { connectSocket } from '../../hooks/useSocket';
 
 // Module-level SWR cache
 let _activityCache = null;
@@ -36,7 +35,7 @@ const Activity = () => {
       fetchLogs(false);
     }
 
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
     const handleUpdate = () => fetchLogs(true);
 
     socket.on('activity_created', handleUpdate);

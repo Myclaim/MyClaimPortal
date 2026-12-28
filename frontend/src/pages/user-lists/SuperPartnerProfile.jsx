@@ -8,6 +8,7 @@ import {
   CheckSquare, Square, AlertTriangle
 } from 'lucide-react';
 import api from '../../services/api';
+import { defaultStages, cardColor } from '../../utils/claimDefaults';
 import ClientDocumentsHub from '../../components/documents/ClientDocumentsHub';
 import CreateTicketModal from '../../components/forms/CreateTicketModal';
 import AddFamilyMemberModal from '../../components/forms/AddFamilyMemberModal';
@@ -58,11 +59,8 @@ const SuperPartnerProfile = ({ idProp, onClose }) => {
         const isDirect = cParent === String(realId) || cSuper === String(realId);
         const isPartner = myPartners.includes(cParent);
         const isRef = c.referredById && c.referredById === userRes.data.client_id_ref;
-        const isCreatedBy = (c.createdBy === 'Super Partner' || c.created_by === 'Super Partner'); // Fallback logic
-        return isDirect || isPartner || isRef || isCreatedBy;
+        return isDirect || isPartner || isRef;
       });
-      console.log('DEBUG SP:', {realId, client_id_ref: userRes.data.client_id_ref, myPartners});
-      console.log('P CLIENTS:', pClients);
       
       const clientDocsPromises = pClients.map(c => api.get(`/documents?client_id=${c._id}`).catch(() => ({ data: [] })));
       const clientDocsRes = await Promise.all(clientDocsPromises);
@@ -235,7 +233,7 @@ const SuperPartnerProfile = ({ idProp, onClose }) => {
       {/* 📝 EDIT CLIENT MODAL (Dynamic Form) */}
       {isEditModalOpen && (
         <EditClientModal 
-          client={partner} 
+          partner={partner} 
           section={editSection}
           onClose={() => { setIsEditModalOpen(false); setEditSection(null); }} 
           onSave={fetchData} 
@@ -397,8 +395,8 @@ const OverviewView = ({ partner, claims, tickets, documents }) => (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginBottom: '24px' }}>
       <StatBox title="Claim Statistics" data={[
         { label: claims.length.toString(), sub: 'TOTAL CLAIMS' },
-        { label: '1,250', sub: 'TOTAL SHARES' }, // placeholder as shares are from claims
-        { label: '1', sub: 'HOLDERS' },
+        { label: String(claims.reduce((sum, c) => sum + (Number(c.shares) || 0), 0)), sub: 'TOTAL SHARES' },
+        { label: String((partner?.familyMembers?.length || 0) + 1), sub: 'HOLDERS' },
         { label: claims.filter(c => c.status === 'Active').length.toString(), sub: 'ACTIVE CLAIMS' }
       ]} meta={{ stage: partner?.status || 'New', sla: '—', risk: '—' }} />
 
@@ -563,12 +561,6 @@ const FamilyTreeView = ({ familyMembers, partner, onRefresh, onAddFamily }) => {
   );
 };
 
-const mockHoldersData = [
-  { pan: 'ABCPD1234F', aadhaar: 'XXXX-XXXX-1234', status: 'DECEASED', progress: 65, docs: [{name: 'PAN Card', done: true}, {name: 'Death Certificate', done: false}, {name: 'Aadhaar', done: true}, {name: 'Ration Card', done: false}] },
-  { pan: 'XYZMP5678G', aadhaar: 'XXXX-XXXX-5678', status: 'ALIVE', progress: 85, docs: [{name: 'PAN Card', done: true}, {name: 'Aadhaar', done: true}, {name: 'Birth Certificate', done: true}, {name: 'Bank Passbook', done: false}] },
-  { pan: 'PQRSP9812H', aadhaar: 'XXXX-XXXX-9812', status: 'ALIVE', progress: 40, docs: [{name: 'PAN Card', done: false}, {name: 'Aadhaar', done: false}, {name: 'School LC', done: false}] }
-];
-
 const HoldersView = ({ members, onAddHolder }) => {
   const displayMembers = members.length > 0 ? members : [];
   
@@ -584,7 +576,14 @@ const HoldersView = ({ members, onAddHolder }) => {
       {displayMembers.length > 0 ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
           {displayMembers.map((m, i) => {
-            const mock = mockHoldersData[i % mockHoldersData.length];
+            const details = [
+              { name: 'Phone', done: Boolean(m.phone) },
+              { name: 'Email', done: Boolean(m.email) },
+              { name: 'Date of birth', done: Boolean(m.dob) },
+              { name: 'PAN number', done: Boolean(m.panNo) },
+              { name: 'Aadhaar number', done: Boolean(m.aadharNo) }
+            ];
+            const progress = Math.round((details.filter(d => d.done).length / details.length) * 100);
             const colors = [
               { border: '#fca5a5', bg: '#fef2f2', text: '#ef4444', progress: '#ef4444' }, // Red
               { border: '#86efac', bg: '#f0fdf4', text: '#22c55e', progress: '#22c55e' }, // Green
@@ -610,21 +609,11 @@ const HoldersView = ({ members, onAddHolder }) => {
                 <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>PAN</span>
-                    <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 800 }}>{mock.pan}</span>
+                    <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 800 }}>{m.panNo || 'Not added'}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Aadhaar</span>
-                    <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 800 }}>{mock.aadhaar}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>Status</span>
-                    <span style={{ 
-                      fontSize: '10px', fontWeight: 900, letterSpacing: '0.5px', padding: '4px 10px', borderRadius: '12px',
-                      background: mock.status === 'ALIVE' ? '#dcfce7' : '#fee2e2',
-                      color: mock.status === 'ALIVE' ? '#16a34a' : '#ef4444'
-                    }}>
-                      {mock.status}
-                    </span>
+                    <span style={{ fontSize: '13px', color: '#0f172a', fontWeight: 800 }}>{m.aadharNo ? `XXXX-XXXX-${String(m.aadharNo).replace(/\D/g, '').slice(-4)}` : 'Not added'}</span>
                   </div>
                 </div>
 
@@ -632,18 +621,18 @@ const HoldersView = ({ members, onAddHolder }) => {
                 <div style={{ padding: '0 20px 20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569' }}>Profile Complete</span>
-                    <span style={{ fontSize: '12px', fontWeight: 800, color: c.text }}>{mock.progress}%</span>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: c.text }}>{progress}%</span>
                   </div>
                   <div style={{ height: '4px', background: '#e2e8f0', borderRadius: '2px', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', background: c.progress, width: `${mock.progress}%` }}></div>
+                    <div style={{ height: '100%', background: c.progress, width: `${progress}%` }}></div>
                   </div>
                 </div>
 
                 {/* Documents */}
                 <div style={{ padding: '20px', borderTop: '1px solid #e2e8f0', flexGrow: 1 }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#94a3b8', letterSpacing: '1px', marginBottom: '12px' }}>DOCUMENTS</div>
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#94a3b8', letterSpacing: '1px', marginBottom: '12px' }}>DETAILS</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {mock.docs.map((doc, idx) => (
+                    {details.map((doc, idx) => (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         {doc.done ? <CheckSquare size={14} color="#16a34a" /> : <Square size={14} color="#ef4444" />}
                         <span style={{ fontSize: '13px', fontWeight: 600, color: doc.done ? '#475569' : '#ef4444' }}>{doc.name}</span>
@@ -660,22 +649,6 @@ const HoldersView = ({ members, onAddHolder }) => {
         <div style={{ padding: '60px', textAlign: 'center', background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', marginBottom: '32px' }}>
           <h4 style={{ margin: '0 0 8px', fontSize: '16px', fontWeight: 700, color: '#475569' }}>No holders found</h4>
           <p style={{ margin: 0, fontSize: '14px', color: '#94a3b8' }}>Add family members to view their details here.</p>
-        </div>
-      )}
-
-      {/* Compliance Box */}
-      {displayMembers.length > 0 && (
-        <div style={{ background: '#0f172a', borderRadius: '12px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 12px rgba(15,23,42,0.1)' }}>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <div style={{ color: '#eab308' }}><AlertTriangle size={24} /></div>
-            <div>
-              <div style={{ color: '#fff', fontWeight: 800, fontSize: '15px' }}>Missing Compliance Files</div>
-              <div style={{ color: '#94a3b8', fontSize: '13px', marginTop: '2px', fontWeight: 600 }}>3 critical documents required for Holder {displayMembers.length >= 3 ? 3 : 1}.</div>
-            </div>
-          </div>
-          <button style={{ background: '#2563eb', color: '#fff', padding: '8px 16px', borderRadius: '8px', border: 'none', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', letterSpacing: '0.5px' }}>
-            REMIND CLIENT
-          </button>
         </div>
       )}
     </div>
@@ -706,62 +679,13 @@ const ClaimsView = ({ claims, tickets = [], onRefresh }) => {
       return { progress, status };
     };
 
-    const demoClaims = [
-      { 
-        _id: 'mock1', companyName: 'TATA Motors Ltd', isin: 'INE155A01022', folio: 'TM12345', shares: 200, claimValue: '₹1.4L', color: '#ea580c', ticketId: 'TKT-8924', holders: 'H1, H3', clientName: 'Rajesh Kumar', contact: 'rajesh@gmail.com', updates: [{ date: '5 Feb 2026', msg: 'Sent documents to IEPF authority for review. Tracking ID: IN889922.' }],
-        stages: [
-          { name: 'Document Collection', status: 'completed', date: '12 Jan 2026' },
-          { name: 'Verification', status: 'completed', date: '20 Jan 2026' },
-          { name: 'Application Filed', status: 'completed', date: '28 Jan 2026' },
-          { name: 'Authority Review', status: 'in-progress', date: 'In progress since 5 Feb 2026' },
-          { name: 'Claim Approved', status: 'pending', date: '' },
-          { name: 'Shares Credited', status: 'pending', date: '' }
-        ]
-      },
-      { 
-        _id: 'mock2', companyName: 'Reliance Industries', isin: 'INE002A01018', folio: 'RJ56789', shares: 500, claimValue: '₹6.5L', color: '#2563eb', ticketId: 'TKT-9011', holders: 'H1', clientName: 'Rajesh Kumar', contact: 'rajesh@gmail.com', updates: [{ date: '15 Feb 2026', msg: 'Application filed successfully online.' }],
-        stages: [
-          { name: 'Document Collection', status: 'completed', date: '10 Jan 2026' },
-          { name: 'Verification', status: 'completed', date: '15 Jan 2026' },
-          { name: 'Application Filed', status: 'completed', date: '22 Jan 2026' },
-          { name: 'Authority Review', status: 'pending', date: '' },
-          { name: 'Claim Approved', status: 'pending', date: '' },
-          { name: 'Shares Credited', status: 'pending', date: '' }
-        ]
-      },
-      { 
-        _id: 'mock3', companyName: 'HDFC Bank', isin: 'INE040A01034', folio: 'HB34567', shares: 150, claimValue: '₹2.4L', color: '#16a34a', ticketId: 'TKT-8100', holders: 'H1, H2', clientName: 'Rajesh Kumar', contact: 'rajesh@gmail.com', updates: [{ date: '10 Jan 2026', msg: 'Shares credited to demat account successfully.' }],
-        stages: [
-          { name: 'Document Collection', status: 'completed', date: '1 Dec 2025' },
-          { name: 'Verification', status: 'completed', date: '10 Dec 2025' },
-          { name: 'Application Filed', status: 'completed', date: '15 Dec 2025' },
-          { name: 'Authority Review', status: 'completed', date: '20 Dec 2025' },
-          { name: 'Claim Approved', status: 'completed', date: '5 Jan 2026' },
-          { name: 'Shares Credited', status: 'completed', date: '10 Jan 2026' }
-        ]
-      },
-      { 
-        _id: 'mock4', companyName: 'Infosys', isin: 'INE009A01021', folio: 'IN98765', shares: 400, claimValue: '₹4.8L', color: '#94a3b8', ticketId: 'TKT-9255', holders: 'H2', clientName: 'Rajesh Kumar', contact: 'rajesh@gmail.com', updates: [{ date: '20 Feb 2026', msg: 'Pending submission of missing signature on indemnity bond by H2.' }],
-        stages: [
-          { name: 'Document Collection', status: 'in-progress', date: 'In progress since 20 Feb 2026' },
-          { name: 'Verification', status: 'pending', date: '' },
-          { name: 'Application Filed', status: 'pending', date: '' },
-          { name: 'Authority Review', status: 'pending', date: '' },
-          { name: 'Claim Approved', status: 'pending', date: '' },
-          { name: 'Shares Credited', status: 'pending', date: '' }
-        ]
-      }
-    ];
-
     const claimTickets = tickets; // Show all tickets in Claims section
-    console.log("Claim Tickets from API:", claimTickets);
 
     const displayClaims = claimTickets.length > 0 ? claimTickets.map((t, i) => {
-      const mockRef = demoClaims[i % demoClaims.length];
-      const stages = (t.stages && t.stages.length > 0) ? t.stages : JSON.parse(JSON.stringify(mockRef.stages));
+      const stages = (t.stages && t.stages.length > 0) ? t.stages : defaultStages();
       const { progress, status } = calculateProgressAndStatus(stages);
       
-      let compName = t.companyName || t.subject || mockRef.companyName;
+      let compName = t.companyName || t.subject || t.service || 'Claim';
       if (compName.startsWith('New Claim Request:')) {
         compName = compName.split(' for ')[1] || compName;
       }
@@ -770,17 +694,17 @@ const ClaimsView = ({ claims, tickets = [], onRefresh }) => {
         _id: t._id,
         companyName: compName,
         serviceName: t.service,
-        isin: mockRef.isin,
-        folio: mockRef.folio,
-        shares: mockRef.shares,
-        claimValue: mockRef.claimValue,
+        isin: t.isin || 'N/A',
+        folio: t.folio || 'N/A',
+        shares: t.shares || 0,
+        claimValue: t.estValue || 'N/A',
         progress: progress,
-        color: mockRef.color,
+        color: cardColor(i),
         status: status,
         ticketId: `TKT-${t.ticketNo || new Date(t.createdAt).getTime()}`,
-        holders: mockRef.holders,
-        clientName: mockRef.clientName,
-        contact: mockRef.contact,
+        holders: t.holders || '—',
+        clientName: t.client?.name || '—',
+        contact: t.client?.phone || t.client?.email || '—',
         updates: [{ date: new Date(t.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), msg: `Claim Ticket "${t.subject || t.service}" created.` }],
         comments: t.comments || [],
         stages: stages,
@@ -850,7 +774,6 @@ const ClaimsView = ({ claims, tickets = [], onRefresh }) => {
 
   const handleSaveStages = async (e) => {
     if (e) e.preventDefault();
-    console.log("Toggling Save Stages. Current editing mode:", editingStages);
     
     // Toggle UI instantly for a responsive feel
     const wasEditing = editingStages;
@@ -859,7 +782,6 @@ const ClaimsView = ({ claims, tickets = [], onRefresh }) => {
     if (wasEditing) {
       try {
         const claim = localClaims.find(c => c._id === selectedClaimId);
-        console.log("Sending PATCH request for claim:", claim?._id);
         if (!claim) return;
         
         let ticketStatus = 'active';
@@ -871,7 +793,6 @@ const ClaimsView = ({ claims, tickets = [], onRefresh }) => {
           progress: claim.progress,
           status: ticketStatus
         });
-        console.log("Successfully saved stages:", res.data);
         if (onRefresh) {
           await onRefresh();
         }
@@ -1190,7 +1111,7 @@ const TicketsView = ({ tickets }) => (
 );
 
 const EditClientModal = ({ partner, section, onClose, onSave }) => {
-  const [formData, setFormData] = useState({ ...client });
+  const [formData, setFormData] = useState({ ...partner });
   const [saving, setSaving] = useState(false);
   const [files, setFiles] = useState({});
 
@@ -1369,7 +1290,7 @@ const EditClientModal = ({ partner, section, onClose, onSave }) => {
 
 
 
-const ActivityView = ({ tickets, client }) => {
+const ActivityView = ({ tickets, partner }) => {
   const getStatusColor = (status) => {
     switch(status?.toLowerCase()) {
       case 'active': return { bg: '#dcfce7', text: '#16a34a' };

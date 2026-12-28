@@ -10,7 +10,12 @@ if (!fs.existsSync(docsDir)) {
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const { client_id, ticket_id, linked_to, userId } = req.body;
+    // These ids become folder names: ignore anything that is not a plain id
+    const plainId = (v) => (/^[0-9a-f]{24}$/i.test(String(v || '')) ? String(v) : '');
+    const { linked_to } = req.body;
+    const client_id = plainId(req.body.client_id);
+    const ticket_id = plainId(req.body.ticket_id);
+    const userId = plainId(req.body.userId);
     let targetSubDir = 'general';
 
     if (userId) {
@@ -39,8 +44,20 @@ const storage = multer.diskStorage({
   }
 });
 
+// Files a browser would run as a page, and programs
+const BLOCKED = /\.(html?|xhtml|svg|xml|js|mjs|php|exe|bat|cmd|sh|msi|apk|jar)$/i;
+
 const uploadDocs = multer({
-  storage
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (BLOCKED.test(file.originalname)) {
+      const error = new Error('This file type is not allowed. Please upload a PDF, image or Office file.');
+      error.status = 400;
+      return cb(error);
+    }
+    cb(null, true);
+  },
+  limits: { fileSize: 25 * 1024 * 1024 },
 });
 
 module.exports = uploadDocs;

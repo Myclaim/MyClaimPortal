@@ -1,4 +1,4 @@
-import requests
+from .session import session
 
 class PartnersAPIClient:
     """
@@ -12,7 +12,7 @@ class PartnersAPIClient:
         GET /api/partners
         """
         try:
-            response = requests.get(f"{self.base_url}/partners", timeout=10)
+            response = session.get(f"{self.base_url}/partners", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -24,7 +24,7 @@ class PartnersAPIClient:
         GET /api/partners/leads
         """
         try:
-            response = requests.get(f"{self.base_url}/partners/leads", timeout=10)
+            response = session.get(f"{self.base_url}/partners/leads", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -36,7 +36,7 @@ class PartnersAPIClient:
         GET /api/partners/conversions
         """
         try:
-            response = requests.get(f"{self.base_url}/partners/conversions", timeout=10)
+            response = session.get(f"{self.base_url}/partners/conversions", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:

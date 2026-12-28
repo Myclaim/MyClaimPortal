@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const jwtSecret = require('../config/jwtSecret');
 const Admin = require('../models/admin/Admin');
 const Partner = require('../models/partner/Partner');
 const Client = require('../models/client/Client');
@@ -18,50 +19,57 @@ const cleanupCache = () => {
 };
 setInterval(cleanupCache, 60 * 1000); // cleanup every minute
 
+// Accounts live in 5 collections: look in all of them in parallel
+const findAccount = async (id) => {
+  const found = await Promise.all(
+    [Admin, Partner, Client, Employee, User].map((M) => M.findById(id).select('-password').lean())
+  );
+  return found.find(Boolean) || null;
+};
+
+// Inactive accounts may not log in or go on working. The super admin is never
+// blocked, so nobody can lock the whole company out by mistake.
+const isBlocked = (user) => user.is_active === false && user.role !== 'super_admin';
+
 const protect = async (req, res, next) => {
-  let token;
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) return res.status(401).json({ message: 'Not authorized, no token' });
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      token = req.headers.authorization.split(' ')[1];
-
-      // Serve from cache if available (avoids DB hit on every request)
-      const cached = authCache.get(token);
-      if (cached && cached.expiresAt > Date.now()) {
-        req.user = cached.user;
-        return next();
-      }
-
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret123');
-
-      // Query all 5 collections IN PARALLEL — not sequentially
-      const [adminUser, partnerUser, clientUser, employeeUser, genericUser] = await Promise.all([
-        Admin.findById(decoded.id).select('-password').lean(),
-        Partner.findById(decoded.id).select('-password').lean(),
-        Client.findById(decoded.id).select('-password').lean(),
-        Employee.findById(decoded.id).select('-password').lean(),
-        User.findById(decoded.id).select('-password').lean()
-      ]);
-
-      const user = adminUser || partnerUser || clientUser || employeeUser || genericUser;
-
-      if (!user) {
-        return res.status(401).json({ message: 'Not authorized, user not found' });
-      }
-
-      // Cache the result for 5 minutes
-      authCache.set(token, { user, expiresAt: Date.now() + CACHE_TTL_MS });
-
-      req.user = user;
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401).json({ message: 'Not authorized, token failed' });
-    }
+  // Serve from cache if available (avoids DB hit on every request)
+  const cached = authCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) {
+    req.user = cached.user;
+    return next();
   }
 
-  if (!token) {
-    res.status(401).json({ message: 'Not authorized, no token' });
+  let decoded;
+  try {
+    decoded = jwt.verify(token, jwtSecret());
+  } catch (error) {
+    return res.status(401).json({ message: 'Not authorized, token failed' });
+  }
+
+  let user;
+  try {
+    user = await findAccount(decoded.id);
+  } catch (error) {
+    // The portal logs people out on 401: a database hiccup must not do that
+    console.error('[AUTH]', error.message);
+    return res.status(503).json({ message: 'Service is temporarily unavailable. Please try again.' });
+  }
+  if (!user) return res.status(401).json({ message: 'Not authorized, user not found' });
+  if (isBlocked(user)) return res.status(401).json({ message: 'This account is inactive.' });
+
+  authCache.set(token, { user, expiresAt: Date.now() + CACHE_TTL_MS });
+  req.user = user;
+  next();
+};
+
+// Call after an account is changed or deleted, so old rights do not live on in the cache
+const forgetAccount = (id) => {
+  for (const [token, { user }] of authCache.entries()) {
+    if (String(user._id) === String(id)) authCache.delete(token);
   }
 };
 
@@ -69,7 +77,7 @@ const admin = (req, res, next) => {
   if (req.user && (req.user.role === 'admin' || req.user.role === 'super_admin')) {
     next();
   } else {
-    res.status(401).json({ message: 'Not authorized as an admin' });
+    res.status(403).json({ message: 'Not authorized as an admin' });
   }
 };
 
@@ -86,7 +94,7 @@ const adminOrSuperPartner = (req, res, next) => {
   if (req.user && (['admin', 'super_admin', 'super_partner', 'partner'].includes(req.user.role))) {
     next();
   } else {
-    res.status(401).json({ message: 'Not authorized for this action' });
+    res.status(403).json({ message: 'Not authorized for this action' });
   }
 };
 
@@ -99,4 +107,4 @@ const websiteEditor = (req, res, next) => {
   }
 };
 
-module.exports = { protect, admin, superAdminOnly, adminOrSuperPartner, websiteEditor };
+module.exports = { findAccount, isBlocked, forgetAccount, protect, admin, superAdminOnly, adminOrSuperPartner, websiteEditor };
