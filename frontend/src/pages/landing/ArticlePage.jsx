@@ -5,6 +5,9 @@ import { initArticle } from './article/initArticle';
 import './article/article.css';
 import { subscribeNewsletter } from './shared/forms';
 import { useSiteContent } from './shared/siteContent';
+import { cleanRichHtml } from './shared/richText';
+import './shared/richText.css';
+import api from '../../services/api';
 
 /*
  * Blog article page (/resources/:post), ported 1:1 from the prototype's
@@ -19,6 +22,12 @@ const FONTS_HREF =
 // The form on this page is a newsletter sign-up ("Get new guides in your inbox").
 async function submitQuery(data) {
   await subscribeNewsletter(data.email, 'Website · Blog article');
+}
+
+// Full text of a blog written in the portal's text box (Super Admin → Blogs).
+async function loadBody(slug) {
+  const r = await api.get(`/site-content/public/posts/${encodeURIComponent(slug)}`);
+  return cleanRichHtml(r.data.body);
 }
 
 export default function ArticlePage({ onOpenLogin }) {
@@ -49,6 +58,7 @@ export default function ArticlePage({ onOpenLogin }) {
       submitQuery,
       subscribe: (email) => subscribeNewsletter(email, 'Website · Blog article footer'),
       param: post,
+      loadBody,
     });
     return () => {
       cleanup();

@@ -19,10 +19,12 @@ const sitePostSchema = new mongoose.Schema(
     company: { type: String, trim: true, default: '' }, // shown on the cover, e.g. "HDFC Bank"
     ticker: { type: String, trim: true, uppercase: true, default: '' }, // e.g. "HDFCBANK"
     amount: { type: String, trim: true, default: '' }, // crore figure on the cover, e.g. "1,700"
+    image: { type: String, trim: true, default: '' }, // cover picture; empty = coloured cover
     theme: { type: String, default: 'blue' }, // cover colour preset
     date: { type: Date, default: Date.now }, // publish date (future = scheduled)
     intro: { type: String, trim: true, default: '' },
-    sections: [sectionSchema], // empty = use the standard IEPF guide text
+    body: { type: String, default: '', maxlength: 1000000 }, // full blog from the portal's text box (HTML)
+    sections: [sectionSchema], // older blogs, used when body is empty; both empty = the standard IEPF guide text
     featured: { type: Boolean, default: false },
     status: { type: String, enum: ['draft', 'published'], default: 'draft' },
     order: { type: Number, default: 0 },

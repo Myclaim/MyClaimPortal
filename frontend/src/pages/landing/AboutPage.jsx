@@ -4,6 +4,7 @@ import markup from './about/aboutMarkup.html?raw';
 import { initAbout } from './about/initAbout';
 import './about/about.css';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "About Us" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -56,7 +57,9 @@ export default function AboutPage({ onOpenLogin }) {
       submitQuery,
       subscribe: (email) => subscribeNewsletter(email, 'Website · About footer'),
     });
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       cleanup();
       document.title = prevTitle;
     };

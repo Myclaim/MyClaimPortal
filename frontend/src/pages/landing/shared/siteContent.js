@@ -11,6 +11,7 @@
  */
 import { useEffect, useState } from 'react';
 import api from '../../../services/api';
+import { mediaImageUrl } from './richText';
 
 const CACHE_KEY = 'mci-site-content-v1';
 
@@ -59,11 +60,12 @@ export function adaptSiteContent(data) {
     q: r.quote,
     home: !!r.showOnHome,
   }));
-  // featured reviews lead the list (the first one is the big card on the Reviews page)
-  reviews.sort((a, b) => b.f - a.f);
   const asTestimonial = (x) => [x.q, initials(x.n), x.n, x.r, x.k];
+  // home shows the top 3 in portal order; a new review is added at the top, so it shows first
   const homeClient = reviews.filter((x) => x.home && x.c[0] !== 'pt').slice(0, 3);
   const homePartner = reviews.filter((x) => x.home && x.c[0] === 'pt').slice(0, 3);
+  // featured reviews lead the Reviews page (the first one is its big card)
+  reviews.sort((a, b) => b.f - a.f);
   const posts = (data.posts || []).map((p) => {
     const [c1, c2] = POST_THEMES[p.theme] || POST_THEMES.blue;
     return {
@@ -71,6 +73,7 @@ export function adaptSiteContent(data) {
       co: p.company || '',
       tk: p.ticker || 'IEPF',
       amt: p.amount || '',
+      img: mediaImageUrl(p.image),
       date: isoDay(p.date),
       title: p.title,
       c1,
@@ -78,6 +81,7 @@ export function adaptSiteContent(data) {
       intro: p.intro || '',
       featured: !!p.featured,
       sections: p.sections || [],
+      hasBody: !!p.hasBody,
     };
   });
   // the featured post leads the Resources page

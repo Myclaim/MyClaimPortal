@@ -30,6 +30,8 @@ import {
   Sun,
   Moon,
   Globe,
+  Newspaper,
+  BookOpen,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 
@@ -364,6 +366,21 @@ const ITEMS = [
     label: 'Website Content',
     path: '/super-admin/website-content',
     icon: Globe,
+  },
+  {
+    id: 'website-blogs',
+    section: 'website',
+    label: 'Blogs',
+    path: '/super-admin/blogs',
+    icon: BookOpen,
+  },
+  {
+    // press coverage cards and articles for the public /media page
+    id: 'website-media',
+    section: 'website',
+    label: 'Media',
+    path: '/super-admin/media',
+    icon: Newspaper,
   },
   {
     // every website form submission with its details (client data: super admin only)
@@ -722,7 +739,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
       if (role === 'super_admin') return true;
 
       // Content editors only manage the public website content
-      if (role === 'content_editor') return item.id === 'website-content';
+      if (role === 'content_editor') return ['website-content', 'website-blogs', 'website-media'].includes(item.id);
 
       // Admins see only their allowed sidebar items (RBAC)
       if (role === 'admin') {

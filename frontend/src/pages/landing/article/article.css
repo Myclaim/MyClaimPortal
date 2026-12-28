@@ -509,3 +509,12 @@
 
 /* logo: hide the white JPG background */
 .mci-article .logo img,.mci-article .fg img{mix-blend-mode:multiply;border-radius:0}
+
+/* blog cover with an uploaded picture */
+.mci-article .cov.pic{padding:0;background:#E9F7EE}.mci-article .cov.pic::before{display:none}.mci-article .cov.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mci-article .acov .cov.pic{aspect-ratio:16/9;max-width:900px}
+
+/* blog text from the portal text box: keep its own sizes and colours inside headings */
+.mci-article .body .mci-rich h2{display:block}
+.mci-article .body .mci-rich h2 span{font:inherit;color:inherit}
+.mci-article .body .mci-rich{clear:both}

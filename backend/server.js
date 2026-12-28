@@ -15,6 +15,8 @@ const app = express();
 
 // Middleware
 // Trigger nodemon restart 1
+// full blogs and media articles are larger than the default 100 KB
+app.use('/api/site-content/admin', express.json({ limit: '3mb' }));
 app.use(express.json());
 app.use(cors());
 app.use('/uploads', require('express').static(require('path').join(__dirname, 'uploads')));

@@ -38,7 +38,7 @@ export default function ResourcesPage({ onOpenLogin }) {
       document.head.appendChild(link);
     }
     const prevTitle = document.title;
-    document.title = 'Resources | Blogs & News on IEPF and Unclaimed Shares – MyClaim India';
+    document.title = 'Blog | Guides & News on IEPF and Unclaimed Shares – MyClaim India';
 
     const cleanup = initResources(rootRef.current, {
       content,

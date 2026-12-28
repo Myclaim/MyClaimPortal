@@ -9,7 +9,7 @@ import { submitError } from '../shared/forms';
 const SLUGS = ['iepf-claims', 'duplicate-share-certificates', 'demat-physical-shares', 'share-transfer-transmission',
   'nri-shareholder-assistance', 'legal-heir-probate-support', 'hereditary-claims', 'unclaimed-deposits-property'];
 
-export function initArticle(root, { html: markup, navigate, onOpenLogin, submitQuery, subscribe, param, content }) {
+export function initArticle(root, { html: markup, navigate, onOpenLogin, submitQuery, subscribe, param, content, loadBody }) {
   root.innerHTML = markup;
   // content managed in the portal (Website Content); missing parts fall back to the built-in lists below
   const C = content || {};
@@ -158,23 +158,32 @@ const NEWS=C.news?C.news:[
 {date:'2024-08-15',title:'Reliance Industries shareholders note: RIL to transfer certain shares to IEPF',sum:'Reliance Industries has notified shareholders that shares whose dividends remain unclaimed will be transferred to the IEPF if the company does not hear from them.'},
 {date:'2023-04-12',title:'MCA streamlines IEPFA-related reporting, revamps forms',sum:'IEPF forms have been aligned with the prevailing legal provisions relating to the IEPF.'}];
 const fmtDate=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-const cover=(p,big)=>`<div class="cov${big?' big':''}" style="--c1:${p.c1};--c2:${p.c2}" aria-hidden="true"><span class="ct">${esc(p.tk)} · IEPF</span><span class="ca">₹${p.amt}<small>Cr</small></span><span class="cc">${esc(p.co)}</span><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></div>`;
+const cover=(p,big)=>p.img?`<div class="cov pic${big?' big':''}"><img src="${esc(p.img)}" alt="" loading="lazy"></div>`:`<div class="cov${big?' big':''}" style="--c1:${p.c1};--c2:${p.c2}" aria-hidden="true"><span class="ct">${esc(p.tk)}${p.tk==='IEPF'?'':' · IEPF'}</span>${p.amt?`<span class="ca">₹${esc(p.amt)}<small>Cr</small></span>`:''}<span class="cc">${esc(p.co)}</span><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></div>`;
 const postURL=p=>`/resources/${p.id}`;
 
 const pid=param;
 const P=POSTS.find(p=>p.id===pid)||POSTS[0];
-if(P.sections&&P.sections.length){$('#body').innerHTML='<p id="intro"></p>'+P.sections.map((x,i)=>`<h2 id="s${i+1}"><span>${String(i+1).padStart(2,'0')}</span>${esc(x.heading||'')}</h2>`+String(x.body||'').split(/\n\s*\n/).filter(t=>t.trim()).map(t=>`<p>${esc(t.trim()).replace(/\n/g,'<br>')}</p>`).join('')+((x.bullets||[]).length?`<ul class="docs2">${x.bullets.map(b=>`<li><i>${svg('check',16,3)}</i>${esc(b)}</li>`).join('')}</ul>`:'')).join('')}
+if(P.hasBody)$('#body').innerHTML='<p id="intro"></p><div class="mci-rich" id="rich" aria-busy="true"><p>Loading…</p></div>';
+else if(P.sections&&P.sections.length){$('#body').innerHTML='<p id="intro"></p>'+P.sections.map((x,i)=>`<h2 id="s${i+1}"><span>${String(i+1).padStart(2,'0')}</span>${esc(x.heading||'')}</h2>`+String(x.body||'').split(/\n\s*\n/).filter(t=>t.trim()).map(t=>`<p>${esc(t.trim()).replace(/\n/g,'<br>')}</p>`).join('')+((x.bullets||[]).length?`<ul class="docs2">${x.bullets.map(b=>`<li><i>${svg('check',16,3)}</i>${esc(b)}</li>`).join('')}</ul>`:'')).join('')}
 document.title=P.title+' | MyClaim India';
-$('#ttl').textContent=P.title;$('#cr').textContent=P.co;
+$('#ttl').textContent=P.title;$('#cr').textContent=P.co||'Blog';
 $('#dt').textContent=fmtDate(P.date);$('#tg').textContent=P.tk;
 $('#cov').innerHTML=cover(P,true);$('#intro').textContent=P.intro;
 $('#askt').textContent=`Do you hold ${P.co} shares?`;
 /* table of contents with active section */
+let tio=null;
+function buildToc(){
+if(tio)tio.disconnect();
 const H=$$('.body h2');
-$('#toc').innerHTML=H.map(h=>`<a href="#${h.id||h.parentElement.id}">${esc(h.textContent.replace(/^\d+/,''))}</a>`).join('');
+$$('#rich h2').forEach((h,i)=>{h.id='h'+(i+1)});
+$('.toc>b').hidden=!H.length;
+$('#toc').innerHTML=H.map(h=>`<a href="#${h.id||h.parentElement.id}">${esc(h.closest('#rich')?h.textContent:h.textContent.replace(/^\d+/,''))}</a>`).join('');
 const tocA=$$('#toc a');
-const tio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const id=e.target.id||e.target.parentElement.id;tocA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id))}}),{rootMargin:'-20% 0px -70% 0px'});
-H.forEach(h=>tio.observe(h));tocA[0].classList.add('on');
+tio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const id=e.target.id||e.target.parentElement.id;tocA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+id))}}),{rootMargin:'-20% 0px -70% 0px'});
+H.forEach(h=>tio.observe(h));if(tocA[0])tocA[0].classList.add('on');
+}
+buildToc();
+if(P.hasBody)loadBody(P.id).then(h=>{if(!alive)return;const x=$('#rich');x.innerHTML=h;x.removeAttribute('aria-busy');buildToc()}).catch(()=>{if(alive)$('#rich').innerHTML='<p>The rest of this blog could not be loaded. Please refresh the page.</p>'});
 /* share */
 const url=location.href;
 $('#sh-wa').href='https://wa.me/?text='+encodeURIComponent(P.title+' '+url);

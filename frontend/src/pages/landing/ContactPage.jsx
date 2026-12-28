@@ -4,6 +4,7 @@ import markup from './contact/contactMarkup.html?raw';
 import { initContact } from './contact/initContact';
 import './contact/contact.css';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "Contact Us" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -56,7 +57,9 @@ export default function ContactPage({ onOpenLogin }) {
       submitQuery,
       subscribe: (email) => subscribeNewsletter(email, 'Website · Contact footer'),
     });
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       cleanup();
       document.title = prevTitle;
     };

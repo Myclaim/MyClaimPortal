@@ -7,6 +7,7 @@ import './associate/associate.css';
 import { subscribeNewsletter } from './shared/forms';
 import { useSiteContent } from './shared/siteContent';
 import { mountStatusBars } from './shared/phoneStatusBar';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "Become an Associate" (partner program) page, ported 1:1 from the
@@ -66,7 +67,9 @@ export default function BecomeAssociatePage({ onOpenLogin }) {
     });
     // live time, signal, Wi-Fi and battery on the phone mockups
     const stopStatusBars = mountStatusBars(rootRef.current);
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       stopStatusBars();
       cleanup();
       document.title = prevTitle;

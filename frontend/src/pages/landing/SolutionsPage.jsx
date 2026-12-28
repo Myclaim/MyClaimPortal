@@ -5,6 +5,7 @@ import { initSolutions } from './solutions/initSolutions';
 import './solutions/solutions.css';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
 import { mountStatusBars } from './shared/phoneStatusBar';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "Our Solutions" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -58,7 +59,9 @@ export default function SolutionsPage({ onOpenLogin }) {
     });
     // live time, signal, Wi-Fi and battery on the phone mockups
     const stopStatusBars = mountStatusBars(rootRef.current);
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       stopStatusBars();
       cleanup();
       document.title = prevTitle;

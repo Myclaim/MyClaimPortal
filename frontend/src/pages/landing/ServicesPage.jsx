@@ -4,6 +4,7 @@ import markup from './services/servicesMarkup.html?raw';
 import { initServices } from './services/initServices';
 import './services/services.css';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "Our Services" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -56,7 +57,9 @@ export default function ServicesPage({ onOpenLogin }) {
       submitQuery,
       subscribe: (email) => subscribeNewsletter(email, 'Website · Services footer'),
     });
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       cleanup();
       document.title = prevTitle;
     };

@@ -60,6 +60,7 @@ export default function Testimonials() {
   // Continuous automatic smooth moving rotation (10 seconds per splash card)
   useEffect(() => {
     const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       setActiveIdx((prev) => (prev + 1) % activeList.length);
     }, 10000);
 
@@ -82,9 +83,16 @@ export default function Testimonials() {
     };
 
     updateOffset();
-    const handleResize = () => updateOffset();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    let rafId = 0;
+    const handleResize = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(updateOffset);
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleResize);
+    };
   }, [activeIdx, tab, activeList.length]);
 
   const handleTabChange = (newTab) => {
@@ -142,7 +150,7 @@ export default function Testimonials() {
           {/* Horizontally Moving Line Track */}
           <div
             ref={trackRef}
-            className="flex items-center gap-6 sm:gap-8 transition-transform duration-1000 ease-[cubic-bezier(0.25,1,0.35,1)] will-change-transform"
+            className="flex items-center gap-6 sm:gap-8 transition-transform duration-700 ease-[cubic-bezier(0.25,1,0.35,1)] will-change-transform motion-reduce:transition-none"
             style={{ transform: `translateX(${offset}px)` }}
           >
             {activeList.map((item, i) => {
@@ -152,17 +160,12 @@ export default function Testimonials() {
                 <div
                   key={`${tab}-${i}`}
                   onClick={() => setActiveIdx(i)}
-                  className={`w-[310px] sm:w-[390px] md:w-[450px] shrink-0 relative flex flex-col justify-between p-7 sm:p-8 rounded-3xl bg-white transition-all duration-1000 ease-[cubic-bezier(0.25,1,0.35,1)] cursor-pointer select-none ${
+                  className={`w-[310px] sm:w-[390px] md:w-[450px] shrink-0 relative flex flex-col justify-between p-7 sm:p-8 rounded-3xl bg-white border-2 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.25,1,0.35,1)] motion-reduce:transition-none cursor-pointer select-none ${
                     isShowcased
-                      ? 'scale-[1.04] z-20 opacity-100 filter-none shadow-2xl shadow-emerald-600/20 border-2 border-[#2FBF71] ring-4 ring-emerald-500/15'
-                      : 'scale-[0.93] z-10 opacity-35 filter blur-[2px] hover:blur-none hover:opacity-85 hover:scale-[0.97] border border-slate-200/90 shadow-sm'
+                      ? 'scale-[1.04] z-20 opacity-100 shadow-xl shadow-emerald-600/15 border-[#2FBF71] ring-4 ring-emerald-500/15'
+                      : 'scale-[0.93] z-10 opacity-50 hover:opacity-85 hover:scale-[0.97] border-slate-200/90 shadow-sm'
                   }`}
                 >
-                  {/* Moving Splash Glow Aura (only on showcased card) */}
-                  {isShowcased && (
-                    <div className="absolute -inset-1 rounded-[32px] bg-gradient-to-r from-[#2FBF71]/30 via-emerald-400/40 to-teal-400/30 blur-lg animate-pulse opacity-80 pointer-events-none -z-10" />
-                  )}
-
                   {/* Watermarked quotation mark */}
                   <div 
                     className={`absolute top-4 left-5 text-6xl font-serif leading-none select-none pointer-events-none transition-colors duration-700 ${
