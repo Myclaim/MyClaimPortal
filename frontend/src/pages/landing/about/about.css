@@ -307,11 +307,15 @@
 .mci-about .mem h3{font:800 24px/1.2 var(--serif);letter-spacing:-.01em}
 .mci-about .mem small{display:block;color:var(--g);font:700 13.5px var(--sans);margin:6px 0 14px}
 .mci-about .mem p{color:var(--mute);font-size:15.5px}
-.mci-about .join{display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:34px;border-radius:32px;background:linear-gradient(160deg,#0F3D24,#14532D);color:#fff;position:relative;overflow:hidden}
-.mci-about .join::before{content:"";position:absolute;width:300px;height:300px;right:-120px;top:-120px;border-radius:50%;background:radial-gradient(#4ADE80,transparent 65%);opacity:.35}
-.mci-about .join h3{font:800 clamp(28px,2.6vw,38px)/1.1 var(--serif);position:relative}
-.mci-about .join p{color:#BFE3CC;position:relative}
-.mci-about .join .btn{align-self:flex-start;position:relative}
+.mci-about .mem.soon .ini{color:#7CC79A}
+.mci-about .join{display:flex;align-items:center;justify-content:space-between;gap:28px 48px;margin-top:26px;padding:40px 44px;border-radius:32px;background:linear-gradient(100deg,#14532D,#1B7A3D 45%,#14532D);color:#fff;position:relative;overflow:hidden}
+.mci-about .join::before{content:"";position:absolute;width:340px;height:340px;right:-90px;top:-170px;border-radius:50%;background:radial-gradient(#4ADE80,transparent 65%);opacity:.35}
+.mci-about .join>div{position:relative;max-width:760px}
+.mci-about .join .jk{font:800 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#D3F5DE}
+.mci-about .join h3{font:800 clamp(26px,2.8vw,38px)/1.15 var(--serif);margin:12px 0 10px}
+.mci-about .join p{color:#E3F6E9;font-size:17px}
+.mci-about .join .btn{position:relative;flex:none}
+@media(max-width:800px){.mci-about .join{flex-direction:column;align-items:flex-start;padding:30px 24px}}
 
 /* enquiry */
 .mci-about .enq{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);gap:0;border-radius:40px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:0 50px 90px -60px rgba(10,60,30,.5)}
@@ -452,3 +456,5 @@
 
 /* logo: hide the white JPG background */
 .mci-about .logo img,.mci-about .fg img{mix-blend-mode:multiply;border-radius:0}
+/* tablets show two cards a row: centre the third founder */
+@media(min-width:601px) and (max-width:960px){.mci-about .tg3 .mem:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 13px)}}

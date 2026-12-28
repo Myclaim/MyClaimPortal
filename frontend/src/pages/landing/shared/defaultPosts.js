@@ -1,0 +1,12 @@
+// Built-in blogs, shown until the first blog is published in the portal (Super Admin → Blogs).
+export const DEFAULT_POSTS = [
+{id:'hul',co:'Hindustan Unilever',tk:'HINDUNILVR',amt:'1,570',date:'2024-08-15',title:'Hindustan Unilever Ltd’s IEPF Account Holds Unclaimed Shares Valued at ₹1,570 Crore',c1:'#1F4FB8',c2:'#5B8DF7',
+ intro:'If you hold some shares of Hindustan Unilever Ltd., then do check if you have claimed and received dividends from them. This is because if you have not claimed dividends on HINDUNILVR shares and seven consecutive years or more have passed, then the shares will be transferred to a government fund.'},
+{id:'hdfc',co:'HDFC Bank',tk:'HDFCBANK',amt:'1,700',date:'2024-08-15',title:'HDFC Bank’s IEPF Account Holds Unclaimed Shares Valued at ₹1,700 Crore',c1:'#123A7A',c2:'#E2363F',
+ intro:'If you hold some shares of HDFC Bank Limited, then do check if you have claimed and received dividends from them. This is because if you have not claimed dividends on HDFCBANK shares and seven consecutive years or more have passed, then the shares will be transferred to a government fund.'},
+{id:'reliance',co:'Reliance Industries',tk:'RELIANCE',amt:'10,000',date:'2024-08-14',title:'₹10,000 Crore Worth of Shares Lying Unclaimed in Reliance Industries Ltd’s IEPF Account',c1:'#3B2A7A',c2:'#8B6FE0',
+ intro:'If you hold some shares of Reliance Industries Limited, then do check if you have claimed and received dividends from them. This is because if you have not claimed dividends on RIL shares and seven consecutive years or more have passed, then the shares will be transferred to a government fund.'},
+{id:'jsw',co:'JSW Steel',tk:'JSWSTEEL',amt:'1,500',date:'2023-04-12',title:'₹1,500 Crore Worth of Unclaimed Shares in JSW Steel Ltd’s IEPF Account',c1:'#8A2F12',c2:'#E8833A',
+ intro:'If you own shares in JSW Steel Ltd., ensure you have claimed and received your dividends. If dividends on JSWSTEEL shares remain unclaimed for seven consecutive years or more, your shares will be transferred to a government fund.'},
+{id:'tata',co:'Tata Steel',tk:'TATASTEEL',amt:'1,000',date:'2023-04-12',title:'₹1,000 Crore Worth of Unclaimed Shares in Tata Steel Ltd’s IEPF Account',c1:'#0B4F7C',c2:'#2BA3D8',
+ intro:'If you own shares in Tata Steel Ltd., ensure you have claimed and received your dividends. If dividends on TATASTEEL shares remain unclaimed for seven consecutive years or more, your shares will be transferred to a government fund.'}];

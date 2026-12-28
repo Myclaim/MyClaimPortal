@@ -5,6 +5,7 @@
  * function that removes every listener, timer, observer and animation frame.
  */
 import { submitError } from '../shared/forms';
+import { DEFAULT_POSTS } from '../shared/defaultPosts';
 
 const SLUGS = ['iepf-claims', 'duplicate-share-certificates', 'demat-physical-shares', 'share-transfer-transmission',
   'nri-shareholder-assistance', 'legal-heir-probate-support', 'hereditary-claims', 'unclaimed-deposits-property'];
@@ -141,17 +142,7 @@ if(cta)new IntersectionObserver(es=>cta.classList.toggle('hide',es[0].isIntersec
 /* ---------- this page ---------- */
 
 /* Blog posts and news (cleaned copies of the old site's posts, without the injected spam links) */
-const POSTS=C.posts?C.posts:[
-{id:'hul',co:'Hindustan Unilever',tk:'HINDUNILVR',amt:'1,570',date:'2024-08-15',title:'Hindustan Unilever Ltd’s IEPF Account Holds Unclaimed Shares Valued at ₹1,570 Crore',c1:'#1F4FB8',c2:'#5B8DF7',
- intro:'If you hold some shares of Hindustan Unilever Ltd., then do check if you have claimed and received dividends from them. This is because if you have not claimed dividends on HINDUNILVR shares and seven consecutive years or more have passed, then the shares will be transferred to a government fund.'},
-{id:'hdfc',co:'HDFC Bank',tk:'HDFCBANK',amt:'1,700',date:'2024-08-15',title:'HDFC Bank’s IEPF Account Holds Unclaimed Shares Valued at ₹1,700 Crore',c1:'#123A7A',c2:'#E2363F',
- intro:'If you hold some shares of HDFC Bank Limited, then do check if you have claimed and received dividends from them. This is because if you have not claimed dividends on HDFCBANK shares and seven consecutive years or more have passed, then the shares will be transferred to a government fund.'},
-{id:'reliance',co:'Reliance Industries',tk:'RELIANCE',amt:'10,000',date:'2024-08-14',title:'₹10,000 Crore Worth of Shares Lying Unclaimed in Reliance Industries Ltd’s IEPF Account',c1:'#3B2A7A',c2:'#8B6FE0',
- intro:'If you hold some shares of Reliance Industries Limited, then do check if you have claimed and received dividends from them. This is because if you have not claimed dividends on RIL shares and seven consecutive years or more have passed, then the shares will be transferred to a government fund.'},
-{id:'jsw',co:'JSW Steel',tk:'JSWSTEEL',amt:'1,500',date:'2023-04-12',title:'₹1,500 Crore Worth of Unclaimed Shares in JSW Steel Ltd’s IEPF Account',c1:'#8A2F12',c2:'#E8833A',
- intro:'If you own shares in JSW Steel Ltd., ensure you have claimed and received your dividends. If dividends on JSWSTEEL shares remain unclaimed for seven consecutive years or more, your shares will be transferred to a government fund.'},
-{id:'tata',co:'Tata Steel',tk:'TATASTEEL',amt:'1,000',date:'2023-04-12',title:'₹1,000 Crore Worth of Unclaimed Shares in Tata Steel Ltd’s IEPF Account',c1:'#0B4F7C',c2:'#2BA3D8',
- intro:'If you own shares in Tata Steel Ltd., ensure you have claimed and received your dividends. If dividends on TATASTEEL shares remain unclaimed for seven consecutive years or more, your shares will be transferred to a government fund.'}];
+const POSTS=C.posts||DEFAULT_POSTS;
 const NEWS=C.news?C.news:[
 {date:'2024-08-15',title:'IEPFA reaches out to top hundred firms to ease investor claims process',sum:'The Investor Education and Protection Fund Authority (IEPFA) has reached out to the top hundred companies to make the investor claims process easier.'},
 {date:'2024-08-15',title:'Unpaid dividend claims may top 45,000 in FY24',sum:'The IEPF has refunded about ₹12 crore as dividends to investors after assessing their claims.'},
@@ -162,7 +153,8 @@ const cover=(p,big)=>p.img?`<div class="cov pic${big?' big':''}"><img src="${esc
 const postURL=p=>`/resources/${p.id}`;
 
 const pid=param;
-const P=POSTS.find(p=>p.id===pid)||POSTS[0];
+// the home page also links to built-in blogs while there are fewer than 3 in the portal
+const P=POSTS.find(p=>p.id===pid)||DEFAULT_POSTS.find(p=>p.id===pid)||POSTS[0];
 if(P.hasBody)$('#body').innerHTML='<p id="intro"></p><div class="mci-rich" id="rich" aria-busy="true"><p>Loading…</p></div>';
 else if(P.sections&&P.sections.length){$('#body').innerHTML='<p id="intro"></p>'+P.sections.map((x,i)=>`<h2 id="s${i+1}"><span>${String(i+1).padStart(2,'0')}</span>${esc(x.heading||'')}</h2>`+String(x.body||'').split(/\n\s*\n/).filter(t=>t.trim()).map(t=>`<p>${esc(t.trim()).replace(/\n/g,'<br>')}</p>`).join('')+((x.bullets||[]).length?`<ul class="docs2">${x.bullets.map(b=>`<li><i>${svg('check',16,3)}</i>${esc(b)}</li>`).join('')}</ul>`:'')).join('')}
 document.title=P.title+' | MyClaim India';

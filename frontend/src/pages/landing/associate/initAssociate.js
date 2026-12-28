@@ -5,6 +5,7 @@
  * function that removes every listener, timer, observer and animation frame.
  */
 import { submitError } from '../shared/forms';
+import { avatar } from '../shared/siteContent';
 
 const SLUGS = ['iepf-claims', 'duplicate-share-certificates', 'demat-physical-shares', 'share-transfer-transmission',
   'nri-shareholder-assistance', 'legal-heir-probate-support', 'hereditary-claims', 'unclaimed-deposits-property'];
@@ -158,7 +159,7 @@ if(still){flow.style.setProperty('--p',1);fss.forEach(f=>f.classList.add('on'))}
 const PS=C.partnerStories?C.partnerStories:[["As a practicing CA, many of my HNIs have dormant shares or IEPF issues that we don't have bandwidth to handle. MyClaim India's partner desk provides an effortless referral tracking portal, high client satisfaction, and timely success commission.","RM","CA Rajesh Mehta","Chartered Accountant Partner (Ahmedabad)","18+ Client Claims Referred · ₹1.2 Cr Recovered"],
 ["The best partner program for financial distributors. Their team takes complete ownership of legal heirship, probate, and physical share dematerialization, allowing me to unlock locked client portfolios seamlessly.","VS","Vikram Singhania","Wealth Advisor & MFD (Mumbai)","Strategic Channel Associate · 25+ Successful Demats"],
 ["Collaborating with MyClaim India has expanded our legal practice. Their specialized technical knowledge of MCA rules combined with our court filings delivers unparalleled outcomes for complex family hereditary disputes.","SP","Advocate Sneha Parikh","Succession & Legal Consultant (Surat)","Court & IEPF Legal Associate"]];
-$('#tg').innerHTML=PS.map((t,i)=>`<figure class="tc on rv" style="margin:0"><div class="top"><span class="stars" aria-label="5 out of 5 stars">★★★★★</span><span class="vf">Certified Partner</span></div><blockquote>"${esc(t[0])}"</blockquote><figcaption><div class="who"><span class="av">${t[1]}</span><div><b>${esc(t[2])}</b><small>${esc(t[3])}</small></div></div></figcaption><div class="case">${esc(t[4])}</div></figure>`).join('');
+$('#tg').innerHTML=PS.map((t,i)=>`<figure class="tc on rv" style="margin:0"><div class="top"><span class="stars" aria-label="5 out of 5 stars">★★★★★</span><span class="vf">Certified Partner</span></div><blockquote>"${esc(t[0])}"</blockquote><figcaption><div class="who">${avatar(t[1],t[5])}<div><b>${esc(t[2])}</b><small>${esc(t[3])}</small></div></div></figcaption>${t[4]?`<div class="case">${esc(t[4])}</div>`:''}</figure>`).join('');
 
 /* partner FAQ */
 $('#fl').innerHTML=faqHTML([

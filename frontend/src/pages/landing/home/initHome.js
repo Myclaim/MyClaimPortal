@@ -6,8 +6,10 @@
  */
 import { CERTS } from './certs';
 import { submitError } from '../shared/forms';
+import { avatar } from '../shared/siteContent';
+import { DEFAULT_POSTS } from '../shared/defaultPosts';
 
-export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead, subscribe, content }) {
+export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead, subscribe, content, loadMedia }) {
   // Fresh DOM on every init, so listeners from a previous mount die with the old nodes.
   root.innerHTML = markup;
   let alive = true;
@@ -97,7 +99,7 @@ partner:[
 ["The best partner program for financial distributors. Their team takes complete ownership of legal heirship, probate, and physical share dematerialization, allowing me to unlock locked client portfolios seamlessly.","VS","Vikram Singhania","Wealth Advisor & MFD (Mumbai)","Strategic Channel Associate · 25+ Successful Demats"],
 ["Collaborating with MyClaim India has expanded our legal practice. Their specialized technical knowledge of MCA rules combined with our court filings delivers unparalleled outcomes for complex family hereditary disputes.","SP","Advocate Sneha Parikh","Succession & Legal Consultant (Surat)","Court & IEPF Legal Associate"]]};
 let tKind='client',tOn=0,tHold=0;
-function tDraw(){$('#tg').innerHTML=TEST[tKind].map((t,i)=>`<figure class="tc${i===tOn?' on':''}" data-i="${i}" style="margin:0"><div class="top"><span class="stars" aria-label="5 out of 5 stars">★★★★★</span><span class="vf">${tKind==='client'?'Verified Claimant':'Certified Partner'}</span></div><blockquote>"${esc(t[0])}"</blockquote><figcaption><div class="who"><span class="av">${t[1]}</span><div><b>${esc(t[2])}</b><small>${esc(t[3])}</small></div></div></figcaption><div class="case">${esc(t[4])}</div></figure>`).join('')}
+function tDraw(){$('#tg').innerHTML=TEST[tKind].map((t,i)=>`<figure class="tc${i===tOn?' on':''}" data-i="${i}" style="margin:0"><div class="top"><span class="stars" aria-label="5 out of 5 stars">★★★★★</span><span class="vf">${tKind==='client'?'Verified Claimant':'Certified Partner'}</span></div><blockquote>"${esc(t[0])}"</blockquote><figcaption><div class="who">${avatar(t[1],t[5])}<div><b>${esc(t[2])}</b><small>${esc(t[3])}</small></div></div></figcaption>${t[4]?`<div class="case">${esc(t[4])}</div>`:''}</figure>`).join('')}
 function tSet(i){tOn=i;$$('.tc').forEach((c,k)=>c.classList.toggle('on',k===i))}
 tDraw();
 $('#tg').addEventListener('pointerover',e=>{const c=e.target.closest('.tc');if(c){tHold=Date.now()+6000;tSet(+c.dataset.i)}});
@@ -181,6 +183,21 @@ $('#fl').innerHTML=f[1].map((q,i)=>`<div class="fq${i?'':' on'}"><button type="b
 fDraw('c');
 $('#fl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const it=b.parentElement,open=!it.classList.contains('on');$$('.fq').forEach(x=>{x.classList.remove('on');x.firstElementChild.setAttribute('aria-expanded',false)});if(open){it.classList.add('on');b.setAttribute('aria-expanded',true)}});
 $$('.fsw button').forEach(b=>b.addEventListener('click',()=>{$$('.fsw button').forEach(x=>x.setAttribute('aria-pressed',x===b));fDraw(b.dataset.f)}));
+
+/* stay in the know: 3 newest blogs (Super Admin → Blogs) and 4 media cards (Super Admin → Media).
+   Until there are enough of them, the built-in items fill the remaining places. */
+const day=d=>new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const newest=l=>[...l].sort((a,b)=>b.date.localeCompare(a.date)),mine=C.posts||[];
+const hb=[...newest(mine),...newest(DEFAULT_POSTS).filter(d=>!mine.some(p=>p.id===d.id))].slice(0,3);
+$('#hbl').innerHTML=hb.map(p=>`<a class="pc rv" href="/resources/${encodeURIComponent(p.id)}">${p.img?`<div class="cov pic"><img src="${esc(p.img)}" alt="" loading="lazy"></div>`:`<div class="cov" style="--c1:${p.c1};--c2:${p.c2}" aria-hidden="true"><span class="mcm-ct">${esc(p.tk)}${p.tk==='IEPF'?'':' · IEPF'}</span>${p.amt?`<span class="mcm-ca">₹${esc(p.amt)}<small>Cr</small></span>`:''}<span class="mcm-cc">${esc(p.co)}</span><span class="mcm-bars"><i></i><i></i><i></i><i></i><i></i></span></div>`}<div class="meta"><b>Blog</b><time datetime="${p.date}">${day(p.date)}</time></div><h3>${esc(p.title)}</h3><p>${esc(p.intro)}</p><span class="go">Read more <span>→</span></span></a>`).join('');
+const FILL=[['2024-08-15','IEPFA reaches out to top hundred firms to ease investor claims process'],['2024-08-15','Unpaid dividend claims may top 45,000 in FY24'],['2024-08-15','Reliance Industries shareholders note: RIL to transfer certain shares to IEPF'],['2023-04-12','MCA streamlines IEPFA-related reporting, revamps forms']].map(([date,title])=>({date,title,source:'Regulatory update'}));
+/* a card opens our own article if there is one, else the publisher's page in a new tab */
+function drawMedia(list){
+$('#hml').innerHTML=[...list,...FILL].slice(0,4).map(m=>{const url=/^https?:\/\//i.test(m.url||'')?m.url:'',own=m.hasArticle,tag=own||url?'a':'div';
+return `<${tag} class="mi"${own?` href="/media/${encodeURIComponent(m.slug)}"`:url?` href="${esc(url)}" target="_blank" rel="noopener noreferrer"`:''}><div><div class="mcm-tm">${m.date?`<time datetime="${esc(m.date.slice(0,10))}">${day(m.date)}</time>`:''}${m.source?`<span class="t2">${esc(m.source)}</span>`:''}</div><h4>${esc(m.title)}</h4></div>${m.img?`<img src="${esc(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}${tag==='a'?`<span class="ar" aria-hidden="true">${own?'→':'↗'}</span>`:''}</${tag}>`}).join('');
+$$('#hml img').forEach(i=>i.addEventListener('error',()=>i.remove()))}
+drawMedia([]);
+if(loadMedia)loadMedia().then(l=>{if(alive&&l.length)drawMedia(l)}).catch(()=>{});
 
 /* reveal */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
