@@ -59,6 +59,21 @@ export function initHome(root, { html: markup, navigate, onOpenLogin, submitLead
   cleanups.push(() => root.removeEventListener('click', onLinkClick));
 
   // ---------------- page ----------------
+/* hero: "IEPF claims." types itself in several languages, then the other services */
+(()=>{const el=$('#tyw');if(!el||still)return;const box=el.parentNode;
+const WORDS=[['en','IEPF claims.'],['hi','IEPF क्लेम्स.'],['mr','IEPF दावे.'],['gu','IEPF ક્લેઈમ્સ.'],['ta','IEPF க்ளைம்ஸ்.'],['kn','IEPF ಕ್ಲೇಮ್ಸ್.'],
+['en','Lost shares.'],['en','Duplicate shares.'],['en','Unclaimed dividends.'],['en','Transmission of shares.'],['en','NRI assistance.'],['en','Legal support.']];
+// whole letters (with their matras), so a half-formed character never shows
+const split=s=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('hi',{granularity:'grapheme'}).segment(s)].map(x=>x.segment):[...s];
+const W=WORDS.map(([l,s])=>[l,split(s)]);
+let w=0,n=W[0][1].length;
+const show=()=>{el.textContent=W[w][1].slice(0,n).join('')};
+// long phrases get a smaller size so they stay on one line
+const fit=()=>{el.lang=W[w][0];el.style.fontSize='';el.textContent=WORDS[w][1];const r=box.clientWidth*.93/el.getBoundingClientRect().width;if(r<1)el.style.fontSize=r.toFixed(3)+'em';show()};
+const erase=()=>{if(n>0){n--;show();setTimeout(erase,45)}else{w=(w+1)%W.length;fit();setTimeout(type,300)}};
+const type=()=>{n++;show();if(n<W[w][1].length)setTimeout(type,110);else setTimeout(erase,1600)};
+setTimeout(erase,2000)})();
+
 /* certificate marquee (moves right to left) */
 $('#mq').innerHTML=[...CERTS,...CERTS].map(c=>`<figure class="cert"><img alt="" loading="lazy" decoding="async" src="${c.src}"><figcaption>${esc(c.name)}</figcaption></figure>`).join('');
 

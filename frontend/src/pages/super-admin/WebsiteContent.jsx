@@ -1,20 +1,20 @@
 /*
  * Super Admin → Website Content.
- * Lets the super admin add, edit, publish, feature and reorder the reviews,
- * blog posts and news shown on the public website, without touching code.
+ * Lets the super admin add, edit, publish, feature and reorder the reviews
+ * and news shown on the public website, without touching code. Blogs and media
+ * coverage have their own pages (WebsiteBlogs.jsx, WebsiteMedia.jsx).
  * Backed by /api/site-content (see backend/routes/siteContentRoutes.js).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Star, Plus, Pencil, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Home as HomeIcon,
-  ExternalLink, X, Search, MessageSquare, Newspaper, FileText, Download, Clock, Check, Loader2, Sparkles, Mail,
+  ExternalLink, X, Search, MessageSquare, Newspaper, Download, Check, Loader2, Mail,
 } from 'lucide-react';
 import api from '../../services/api';
-import { POST_THEMES, REVIEW_CATEGORIES, initials, clearSiteContentCache } from '../landing/shared/siteContent';
+import { REVIEW_CATEGORIES, initials, clearSiteContentCache } from '../landing/shared/siteContent';
 
 const TABS = [
   { id: 'reviews', label: 'Reviews', icon: MessageSquare, add: 'Add review', site: '/reviews' },
-  { id: 'posts', label: 'Blogs', icon: FileText, add: 'Add blog', site: '/resources' },
   { id: 'news', label: 'News', icon: Newspaper, add: 'Add news', site: '/resources#news' },
 ];
 
@@ -23,17 +23,11 @@ const dayOf = (d) => (d ? new Date(d).toISOString().slice(0, 10) : today());
 const fmtDay = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const EMPTY = {
-  reviews: { kind: 'client', name: '', role: '', quote: '', caseLabel: '', categories: [], rating: 5, featured: false, showOnHome: false, status: 'draft' },
-  posts: { title: '', slug: '', company: '', ticker: '', amount: '', theme: 'blue', date: today(), intro: '', sections: [], featured: false, status: 'draft' },
+  reviews: { kind: 'client', name: '', role: '', quote: '', caseLabel: '', categories: [], rating: 5, featured: false, showOnHome: true, status: 'draft' },
   news: { title: '', summary: '', date: today(), url: '', status: 'draft' },
 };
 
-const isScheduled = (type, it) => type === 'posts' && it.status === 'published' && new Date(it.date) > new Date();
-
-function StatusBadge({ type, item }) {
-  if (isScheduled(type, item)) {
-    return <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"><Clock size={12} />Scheduled · {fmtDay(item.date)}</span>;
-  }
+function StatusBadge({ item }) {
   return item.status === 'published'
     ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"><Check size={12} />Live</span>
     : <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Draft</span>;
@@ -81,17 +75,6 @@ function ReviewPreview({ f }) {
   );
 }
 
-function PostCover({ f }) {
-  const [c1, c2] = POST_THEMES[f.theme] || POST_THEMES.blue;
-  return (
-    <div className="relative overflow-hidden rounded-2xl p-5 text-white" style={{ background: `linear-gradient(160deg, ${c2}, ${c1} 55%, #0b1020)` }}>
-      <span className="rounded-full border border-white/30 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-widest">{(f.ticker || 'TICKER').toUpperCase()} · IEPF</span>
-      <div className="mt-8 font-serif text-4xl font-extrabold">₹{f.amount || '0'}<small className="ml-1 text-base font-semibold opacity-80">Cr</small></div>
-      <div className="text-sm opacity-90">{f.company || 'Company name'}</div>
-    </div>
-  );
-}
-
 /* ---------- editors ---------- */
 function ReviewForm({ f, set }) {
   const toggleCat = (k) => set({ categories: f.categories.includes(k) ? f.categories.filter((c) => c !== k) : [...f.categories, k] });
@@ -134,129 +117,7 @@ function ReviewForm({ f, set }) {
       </div>
       <div className="flex flex-wrap gap-6 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
         <Toggle checked={f.featured} onChange={(v) => set({ featured: v })} label="Featured (big card + top carousel on Reviews page)" />
-        <Toggle checked={f.showOnHome} onChange={(v) => set({ showOnHome: v })} label={f.kind === 'partner' ? 'Show on Home & Become Associate' : 'Show on Home page'} />
-      </div>
-    </div>
-  );
-}
-
-/* ---------- "Draft with AI" (blogs) ---------- */
-let aiStatus = null; // { available } once checked
-function AIDraftBox({ f, set }) {
-  const [status, setStatus] = useState(aiStatus);
-  const [notes, setNotes] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  useEffect(() => {
-    if (aiStatus) return;
-    api.get('/site-content/admin/ai-status')
-      .then((r) => { aiStatus = { available: !!r.data.available }; setStatus(aiStatus); })
-      .catch(() => setStatus({ available: false }));
-  }, []);
-  const hasText = f.title.trim() || f.intro.trim() || f.sections.length;
-  const run = async () => {
-    if (!f.company.trim() && !notes.trim()) { setMsg('Enter the company above or a few notes first.'); return; }
-    if (hasText && !window.confirm('Replace the current title, intro and sections with an AI draft?')) return;
-    setBusy(true); setMsg('');
-    try {
-      const r = await api.post('/site-content/admin/ai-draft', { company: f.company, ticker: f.ticker, amount: f.amount, notes }, { timeout: 180000 });
-      const d = r.data.draft;
-      set({ title: d.title, intro: d.intro, sections: d.sections });
-      setMsg('Draft ready below. Please read and correct it before publishing.');
-    } catch (e) {
-      setMsg(e.response?.data?.message || 'The AI draft could not be created right now.');
-    }
-    setBusy(false);
-  };
-  if (!status) return null;
-  return (
-    <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3 dark:border-violet-500/30 dark:bg-violet-500/10">
-      <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-violet-800 dark:text-violet-200"><Sparkles size={16} />Draft with AI</div>
-      {status.available ? (
-        <>
-          <textarea className={inputCls} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
-            placeholder="Optional: facts the AI should use (e.g. year of transfer, number of shareholders, a client story). It will not invent figures." />
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <button type="button" disabled={busy} onClick={run} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50">
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}{busy ? 'Writing… (about a minute)' : 'Write first draft'}
-            </button>
-            {msg && <span className="text-xs text-violet-900 dark:text-violet-200">{msg}</span>}
-          </div>
-        </>
-      ) : (
-        <p className="text-xs text-violet-900/80 dark:text-violet-200/80">Not set up yet: ask the developer to add an <code>ANTHROPIC_API_KEY</code> to the backend. You can still write the blog yourself.</p>
-      )}
-    </div>
-  );
-}
-
-function PostForm({ f, set }) {
-  const setSection = (i, patch) => set({ sections: f.sections.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
-  const moveSection = (i, d) => {
-    const a = [...f.sections]; const j = i + d;
-    if (j < 0 || j >= a.length) return;
-    [a[i], a[j]] = [a[j], a[i]]; set({ sections: a });
-  };
-  return (
-    <div className="space-y-4">
-      <Field label="Title *"><input className={inputCls} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. HDFC Bank’s IEPF Account Holds Unclaimed Shares Valued at ₹1,700 Crore" /></Field>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Company"><input className={inputCls} value={f.company} onChange={(e) => set({ company: e.target.value })} placeholder="HDFC Bank" /></Field>
-        <Field label="NSE ticker"><input className={inputCls} value={f.ticker} onChange={(e) => set({ ticker: e.target.value.toUpperCase() })} placeholder="HDFCBANK" /></Field>
-        <Field label="Amount (₹ Cr)"><input className={inputCls} value={f.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="1,700" /></Field>
-      </div>
-      <AIDraftBox f={f} set={set} />
-      <div>
-        <span className={labelCls}>Cover colour</span>
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(POST_THEMES).map(([k, [c1, c2]]) => (
-            <button key={k} type="button" onClick={() => set({ theme: k })} aria-label={k}
-              className={`h-9 w-9 rounded-full ring-offset-2 ${f.theme === k ? 'ring-2 ring-emerald-500' : ''}`}
-              style={{ background: `linear-gradient(135deg, ${c2}, ${c1})` }} />
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Publish date" hint="A future date schedules the blog: it goes live on that day.">
-          <input type="date" className={inputCls} value={dayOf(f.date)} onChange={(e) => set({ date: e.target.value })} />
-        </Field>
-        <Field label="Web address" hint="Made from the title if left empty.">
-          <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 pl-3 text-sm text-slate-400 dark:border-slate-600 dark:bg-slate-800">
-            /resources/<input className="w-full bg-transparent px-1 py-2 text-slate-900 outline-none dark:text-slate-100" value={f.slug} onChange={(e) => set({ slug: e.target.value })} placeholder="hdfc-bank-iepf" />
-          </div>
-        </Field>
-      </div>
-      <Field label="Intro *" hint="The first paragraph. Also used on the blog card."><textarea className={inputCls} rows={4} value={f.intro} onChange={(e) => set({ intro: e.target.value })} /></Field>
-
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className={labelCls}>Sections</span>
-          <button type="button" onClick={() => set({ sections: [...f.sections, { heading: '', body: '', bullets: [] }] })}
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"><Plus size={14} />Add section</button>
-        </div>
-        {!f.sections.length && (
-          <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-600">
-            No sections yet. Until you add some, the blog shows MyClaim’s standard “How to claim unclaimed shares from IEPF” guide below the intro.
-          </p>
-        )}
-        <div className="space-y-3">
-          {f.sections.map((s, i) => (
-            <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-600">
-              <div className="mb-2 flex items-center gap-2">
-                <span className="grid h-6 w-6 place-items-center rounded-md bg-emerald-500 text-xs font-bold text-white">{i + 1}</span>
-                <input className={inputCls} value={s.heading} onChange={(e) => setSection(i, { heading: e.target.value })} placeholder="Section heading" />
-                <button type="button" onClick={() => moveSection(i, -1)} className="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="Move up"><ArrowUp size={16} /></button>
-                <button type="button" onClick={() => moveSection(i, 1)} className="rounded p-1 text-slate-400 hover:text-slate-700" aria-label="Move down"><ArrowDown size={16} /></button>
-                <button type="button" onClick={() => set({ sections: f.sections.filter((_, k) => k !== i) })} className="rounded p-1 text-slate-400 hover:text-red-600" aria-label="Remove section"><Trash2 size={16} /></button>
-              </div>
-              <textarea className={inputCls} rows={4} value={s.body} onChange={(e) => setSection(i, { body: e.target.value })} placeholder="Text. Leave an empty line between paragraphs." />
-              <textarea className={`${inputCls} mt-2`} rows={2} value={(s.bullets || []).join('\n')} onChange={(e) => setSection(i, { bullets: e.target.value.split('\n') })} placeholder="Bullet points (optional), one per line" />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-        <Toggle checked={f.featured} onChange={(v) => set({ featured: v })} label="Featured (big card at the top of the Resources page)" />
+        <Toggle checked={f.showOnHome} onChange={(v) => set({ showOnHome: v })} label={f.kind === 'partner' ? 'Show on Home & Become Associate (top 3 in the list show)' : 'Show on Home page (top 3 in the list show)'} />
       </div>
     </div>
   );
@@ -280,10 +141,6 @@ function validate(type, f) {
     if (!f.name.trim()) return 'Please enter the name.';
     if (!f.quote.trim()) return 'Please enter the review text.';
   }
-  if (type === 'posts') {
-    if (!f.title.trim()) return 'Please enter the blog title.';
-    if (!f.intro.trim()) return 'Please write the intro paragraph.';
-  }
   if (type === 'news') {
     if (!f.title.trim()) return 'Please enter the headline.';
     if (f.url && !/^https?:\/\//i.test(f.url.trim())) return 'The source link must start with http:// or https://';
@@ -303,7 +160,6 @@ function Editor({ type, initial, onClose, onSaved }) {
     if (msg) { setError(msg); return; }
     setSaving(true); setError('');
     const body = { ...f, status };
-    if (type === 'posts') body.sections = f.sections.map((s) => ({ ...s, bullets: (s.bullets || []).map((b) => b.trim()).filter(Boolean) }));
     try {
       const res = initial?._id
         ? await api.put(`/site-content/admin/${type}/${initial._id}`, body)
@@ -331,19 +187,11 @@ function Editor({ type, initial, onClose, onSaved }) {
         <div className="grid flex-1 gap-6 overflow-y-auto p-6 lg:grid-cols-[1fr_340px]">
           <div>
             {type === 'reviews' && <ReviewForm f={f} set={set} />}
-            {type === 'posts' && <PostForm f={f} set={set} />}
             {type === 'news' && <NewsForm f={f} set={set} />}
           </div>
           <aside className="lg:sticky lg:top-0 lg:self-start">
             <span className={labelCls}>Preview</span>
             {type === 'reviews' && <ReviewPreview f={f} />}
-            {type === 'posts' && (
-              <div className="space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-                <PostCover f={f} />
-                <b className="block text-sm text-slate-900 dark:text-white">{f.title || 'Blog title'}</b>
-                <p className="line-clamp-4 text-xs text-slate-500">{f.intro || 'Intro paragraph…'}</p>
-              </div>
-            )}
             {type === 'news' && (
               <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
                 <span className="text-xs font-bold uppercase tracking-wide text-emerald-600">{fmtDay(f.date || today())}</span>
@@ -360,7 +208,7 @@ function Editor({ type, initial, onClose, onSaved }) {
             <button type="button" disabled={saving} onClick={() => save('draft')} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Save as draft</button>
             <button type="button" disabled={saving} onClick={() => save('published')} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
               {saving && <Loader2 size={16} className="animate-spin" />}
-              {type === 'posts' && f.date > today() ? 'Schedule' : 'Publish on website'}
+              Publish on website
             </button>
           </div>
         </div>
@@ -431,7 +279,7 @@ function SubscribersPanel({ flash }) {
 /* ---------- page ---------- */
 export default function WebsiteContent() {
   const [tab, setTab] = useState('reviews');
-  const [data, setData] = useState({ reviews: null, posts: null, news: null });
+  const [data, setData] = useState({ reviews: null, news: null });
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null); // {item} or {item: null} for new
@@ -510,10 +358,10 @@ export default function WebsiteContent() {
     });
     setEditing(null);
     changed();
-    flash(status === 'published' ? (isScheduled(tab, item) ? 'Scheduled' : 'Published on the website') : 'Saved as draft');
+    flash(status === 'published' ? 'Published on the website' : 'Saved as draft');
   };
 
-  const nothingYet = data.reviews && data.posts && data.news && !data.reviews.length && !data.posts.length && !data.news.length;
+  const nothingYet = data.reviews && data.news && !data.reviews.length && !data.news.length;
   const current = TABS.find((t) => t.id === tab);
 
   return (
@@ -521,7 +369,7 @@ export default function WebsiteContent() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Website Content</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Add and update the reviews, blogs and news on myclaimindia.com. Changes go live as soon as you publish.</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Add and update the reviews and news on myclaimindia.com. Blogs and Media have their own pages in the menu. Changes go live as soon as you publish.</p>
         </div>
         <a href={current ? current.site : '/'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
           <ExternalLink size={16} />View on website
@@ -579,7 +427,7 @@ export default function WebsiteContent() {
           const index = items.indexOf(it);
           const title = it.name || it.title;
           const sub = tab === 'reviews' ? `${it.kind === 'partner' ? 'Partner' : 'Client'}${it.role ? ` · ${it.role}` : ''}`
-            : tab === 'posts' ? `${it.company || 'Blog'} · ${fmtDay(it.date)}` : fmtDay(it.date);
+            : fmtDay(it.date);
           const text = it.quote || it.intro || it.summary;
           return (
             <div key={it._id} className="flex flex-wrap items-start gap-4 border-b border-slate-100 p-4 last:border-0 dark:border-slate-800">
@@ -590,19 +438,18 @@ export default function WebsiteContent() {
                 </div>
               )}
               {tab === 'reviews' && <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-sm font-bold text-white">{initials(it.name)}</span>}
-              {tab === 'posts' && <span className="h-10 w-14 shrink-0 rounded-lg" style={{ background: `linear-gradient(135deg, ${(POST_THEMES[it.theme] || POST_THEMES.blue)[1]}, ${(POST_THEMES[it.theme] || POST_THEMES.blue)[0]})` }} />}
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="text-slate-900 dark:text-white">{title}</b>
-                  <StatusBadge type={tab} item={it} />
-                  {it.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Star size={12} className="fill-current" />Featured</span>}
+                  <StatusBadge item={it} />
+                  {tab === 'reviews' && it.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Star size={12} className="fill-current" />Featured</span>}
                   {it.showOnHome && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><HomeIcon size={12} />On home</span>}
                 </div>
                 <small className="text-slate-500 dark:text-slate-400">{sub}</small>
                 {text && <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">{text}</p>}
               </div>
               <div className="ml-auto flex items-center gap-1">
-                {tab !== 'news' && (
+                {tab === 'reviews' && (
                   <button type="button" onClick={() => patch(it, { featured: !it.featured }, it.featured ? 'Removed from featured' : 'Marked as featured')} title={it.featured ? 'Remove from featured' : 'Mark as featured'} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <Star size={18} className={it.featured ? 'fill-amber-400 text-amber-400' : ''} />
                   </button>
@@ -615,9 +462,6 @@ export default function WebsiteContent() {
                 <button type="button" onClick={() => patch(it, { status: it.status === 'published' ? 'draft' : 'published' }, it.status === 'published' ? 'Hidden from the website' : 'Published on the website')} title={it.status === 'published' ? 'Hide from website (make draft)' : 'Publish'} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
                   {it.status === 'published' ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
-                {tab === 'posts' && it.status === 'published' && !isScheduled(tab, it) && (
-                  <a href={`/resources/${it.slug}`} target="_blank" rel="noopener noreferrer" title="Open on website" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><ExternalLink size={18} /></a>
-                )}
                 <button type="button" onClick={() => setEditing({ item: it })} title="Edit" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Pencil size={18} /></button>
                 <button type="button" onClick={() => remove(it)} title="Delete" className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"><Trash2 size={18} /></button>
               </div>
@@ -625,7 +469,7 @@ export default function WebsiteContent() {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-slate-400">Use the arrows to change the order on the website. The first review is shown as the big card on the Reviews page.</p>
+      <p className="mt-3 text-xs text-slate-400">{`Use the arrows to change the order on the website.${tab === 'reviews' ? ' The first review is shown as the big card on the Reviews page.' : ''}`}</p>
       </>)}
 
       {editing && <Editor type={tab} initial={editing.item} onClose={() => setEditing(null)} onSaved={onSaved} />}

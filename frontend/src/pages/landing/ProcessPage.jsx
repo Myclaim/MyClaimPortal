@@ -4,6 +4,7 @@ import markup from './process/processMarkup.html?raw';
 import { initProcess } from './process/initProcess';
 import './process/process.css';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "Our Process" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -56,7 +57,9 @@ export default function ProcessPage({ onOpenLogin }) {
       submitQuery,
       subscribe: (email) => subscribeNewsletter(email, 'Website · Our Process footer'),
     });
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       cleanup();
       document.title = prevTitle;
     };

@@ -4,6 +4,7 @@ import markup from './nri/nriMarkup.html?raw';
 import { initNri } from './nri/initNri';
 import './nri/nri.css';
 import { submitWebsiteLead, subscribeNewsletter } from './shared/forms';
+import { mountSceneArt } from './shared/sceneArt';
 
 /*
  * Public "NRI Search" page, ported 1:1 from the "MCI FINAL ALL" /
@@ -55,7 +56,9 @@ export default function NriPage({ onOpenLogin }) {
       submitQuery,
       subscribe: (email) => subscribeNewsletter(email, 'Website · NRI footer'),
     });
+    const stopSceneArt = mountSceneArt(rootRef.current);
     return () => {
+      stopSceneArt();
       cleanup();
       document.title = prevTitle;
     };

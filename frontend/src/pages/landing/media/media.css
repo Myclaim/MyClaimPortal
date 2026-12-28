@@ -1,0 +1,24 @@
+/* Media coverage cards, list page and article page. */
+.mcard,.mci-resources a.mcard{display:flex;flex-direction:column;height:100%;background:#fff;border:1px solid #d9e6dd;border-radius:20px;overflow:hidden;color:#0C1F17;text-decoration:none;transition:transform .25s,box-shadow .25s}
+a.mcard:hover{transform:translateY(-4px);box-shadow:0 22px 44px -26px rgba(12,31,23,.45)}
+.mcard-img{display:block;aspect-ratio:16/9;background:#E9F7EE;overflow:hidden}
+.mcard-img img{width:100%;height:100%;object-fit:cover;display:block}
+.mcard-ph{display:grid;place-items:center;height:100%;padding:16px;text-align:center;font-weight:800;font-size:22px;color:#0F7A36}
+.mcard-txt{display:flex;flex-direction:column;gap:8px;padding:18px 20px 20px;flex:1}
+.mcard-txt small{font-size:13px;font-weight:600;color:#51665B}
+.mcard-txt b{font-size:18.5px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}
+.mcard-sum{font-size:15px;line-height:1.55;color:#51665B;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.mcard-txt em{font-style:normal;font-weight:700;font-size:14.5px;color:#0F7A36;margin-top:auto;padding-top:6px}
+.mci-media .mhead{padding:52px 0 34px}
+.mci-media .mhead h1{font:800 clamp(36px,4.8vw,64px)/1.06 var(--serif);letter-spacing:-.03em;margin:0 0 16px}
+.mci-media .mhead h1 em{font-style:normal;color:var(--g)}
+.mci-media .mhead p{font-size:19px;color:var(--mute);max-width:60ch}
+.mci-media .mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding-bottom:90px}
+.mci-media .mmsg{grid-column:1/-1}
+.mci-media .mart{max-width:860px;margin:auto;padding:46px 24px 90px}
+.mci-media .mart h1{font:800 clamp(30px,4vw,50px)/1.12 var(--serif);letter-spacing:-.025em;margin:0 0 16px;overflow-wrap:anywhere}
+.mci-media .mmeta{font:600 15px var(--sans);color:var(--mute);margin-bottom:26px}
+.mci-media .mcover{width:100%;max-height:480px;object-fit:cover;border-radius:24px;display:block;margin-bottom:32px}
+.mci-media .mfoot{display:flex;gap:14px;flex-wrap:wrap;margin-top:42px;padding-top:28px;border-top:1px solid var(--line)}
+@media(max-width:980px){.mci-media .mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.mci-media .mgrid{grid-template-columns:minmax(0,1fr);gap:20px}.mci-media .mhead{padding:34px 0 24px}.mci-media .mart{padding:30px 18px 80px}.mci-media .mfoot .btn{width:100%}}

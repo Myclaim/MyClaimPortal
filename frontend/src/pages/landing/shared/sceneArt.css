@@ -1,0 +1,57 @@
+/* Illustrations (see sceneArt.js), blended into the site's card style.
+   The [class] prefix outranks each page's own `.scene { overflow: visible }`, which would let the crop spill over the text. */
+[class^="mci-"] .scene.mc-art {
+  display: block; width: 100%; height: auto; max-width: 100%;
+  border-radius: 26px; background: #FAFFF9; border: 1px solid #E1EEE4;
+  box-shadow: 0 30px 60px -40px rgba(10,70,35,.45);
+  object-fit: cover; object-position: 50% 100%; overflow: hidden;
+}
+
+/* The 3:4 art has empty space on top; outside the step players it is cropped to the drawing */
+.mc-art[data-art="contact"]  { aspect-ratio: 720/901; }
+.mc-art[data-art="collect"]  { aspect-ratio: 720/738; }
+.mc-art[data-art="check"]    { aspect-ratio: 720/724; }
+.mc-art[data-art="confirm"]  { aspect-ratio: 720/930; }
+.mc-art[data-art="certify"]  { aspect-ratio: 720/728; }
+.mc-art[data-art="contract"] { aspect-ratio: 720/814; }
+.mc-art[data-art="claim"]    { aspect-ratio: 720/776; }
+.mc-art[data-art="hero-about"]     { aspect-ratio: 1; }
+.mc-art[data-art="hero-process"],
+.mc-art[data-art="hero-solutions"] { aspect-ratio: 720/711; }
+.mc-art[data-art="hero-associate"] { aspect-ratio: 720/444; }
+
+/* Home: 8-step player */
+.mci-home div.pscene { aspect-ratio: 3/4; max-width: 500px; }
+.mci-home .pscene .scn { height: 100%; }
+.mci-home .pscene .scene.mc-art { height: 100%; aspect-ratio: auto; margin: 0; }
+
+/* Our Process: sticky story stage */
+.mci-process .sstage .sscenes { aspect-ratio: 3/4; height: min(60vh, 600px); width: auto; max-width: 100%; margin-left: auto; margin-right: auto; }
+.mci-process .sscenes .scene.mc-art { height: 100%; aspect-ratio: auto; margin: 0; }
+@media (max-width: 960px) { .mci-process .sstage .sscenes { height: auto; width: 100%; } }
+
+/* Hero cards: floating chips stay on top of the art */
+[class^="mci-"] .hcard .scene.mc-art { margin: 0 auto; }
+.hcard .chip { z-index: 3; }
+/* ...except where the art already has its own info cards drawn in */
+.mci-about .hcard .chip, .mci-process .hcard .chip, .mci-solutions .hstack .mini { display: none; }
+.mci-about div.hcard, .mci-process div.hcard { padding: 16px; }
+.mci-solutions .hstack .scene.mc-art { max-width: 520px; margin: 0 auto; }
+
+.mci-about .b1 .scene.mc-art { max-width: 420px; margin: 22px auto 0; }
+.mci-about .how .stick .scene.mc-art { max-width: 420px; margin: 28px auto 0; }
+.mci-about .enq .art .scene.mc-art, .mci-associate .enq .art .scene.mc-art { max-width: 420px; margin: 22px auto 0; }
+.mci-nri .fc2 .scene.mc-art { max-width: 400px; margin: 22px auto 24px; padding-top: 0; }
+.mci-nri .qart .scene.mc-art { max-width: 440px; margin: 22px auto 0; }
+.mci-services .cs .art .scene.mc-art { max-width: 440px; position: relative; z-index: 1; }
+
+/* Contact: larger, blended into the mint header of the form (hidden on phones by contact.css) */
+@media (min-width: 601px) {
+  .mci-contact .fcard div.top { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); padding: 22px 28px 0; align-items: end; gap: 14px; }
+  .mci-contact .fcard div.top h2 { padding-bottom: 30px; }
+  .mci-contact .fcard .top .scene.mc-art {
+    max-width: none; aspect-ratio: 720/690; object-position: 50% 11%;
+    border: 0; box-shadow: none; background: transparent; border-radius: 24px 24px 0 0;
+    mix-blend-mode: multiply; margin: 0;
+  }
+}

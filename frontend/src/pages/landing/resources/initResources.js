@@ -158,26 +158,36 @@ const NEWS=C.news?C.news:[
 {date:'2024-08-15',title:'Reliance Industries shareholders note: RIL to transfer certain shares to IEPF',sum:'Reliance Industries has notified shareholders that shares whose dividends remain unclaimed will be transferred to the IEPF if the company does not hear from them.'},
 {date:'2023-04-12',title:'MCA streamlines IEPFA-related reporting, revamps forms',sum:'IEPF forms have been aligned with the prevailing legal provisions relating to the IEPF.'}];
 const fmtDate=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-const cover=(p,big)=>`<div class="cov${big?' big':''}" style="--c1:${p.c1};--c2:${p.c2}" aria-hidden="true"><span class="ct">${esc(p.tk)} · IEPF</span><span class="ca">₹${p.amt}<small>Cr</small></span><span class="cc">${esc(p.co)}</span><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></div>`;
+const cover=(p,big)=>p.img?`<div class="cov pic${big?' big':''}"><img src="${esc(p.img)}" alt="" loading="lazy"></div>`:`<div class="cov${big?' big':''}" style="--c1:${p.c1};--c2:${p.c2}" aria-hidden="true"><span class="ct">${esc(p.tk)}${p.tk==='IEPF'?'':' · IEPF'}</span>${p.amt?`<span class="ca">₹${esc(p.amt)}<small>Cr</small></span>`:''}<span class="cc">${esc(p.co)}</span><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></div>`;
 const postURL=p=>`/resources/${p.id}`;
 
-const F=POSTS[0];
-$('#feat').href=postURL(F);
-$('#feat').innerHTML=cover(F,true)+`<div class="meta"><b>Featured</b><span>${fmtDate(F.date)}</span><span>· 4 min read</span></div><h2>${esc(F.title)}</h2><p>${esc(F.intro)}</p><span class="go">Read the guide <span>→</span></span>`;
-let filt='all',q='';
-const hl=s=>q?esc(s).replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>'):esc(s);
-const match=(...xs)=>!q||xs.join(' ').toLowerCase().includes(q.toLowerCase());
+/* blog list, newest first: search, month archive and pages */
+const PER=5,LIST=[...POSTS].sort((a,b)=>b.date.localeCompare(a.date));
+const monthName=m=>new Date(m+'-01T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+let q='',month='',page=1;
+const hl=s=>{if(!q)return esc(s);const i=s.toLowerCase().indexOf(q.toLowerCase());return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(s.slice(i,i+q.length))+'</mark>'+esc(s.slice(i+q.length))};
 function render(){
-const bs=filt==='news'?[]:POSTS.filter(p=>match(p.title,p.co,p.tk,p.intro,'IEPF IEPF-5 dividend'));
-const ns=filt==='blog'?[]:NEWS.filter(n=>match(n.title,n.sum));
-$('#blogs').hidden=filt==='news';$('#news').hidden=filt==='blog';
-$('#bl').innerHTML=bs.length?bs.map(p=>`<a class="pc" href="${postURL(p)}">${cover(p)}<div class="meta"><b>Blog</b><span>${fmtDate(p.date)}</span></div><h3>${hl(p.title)}</h3><p>${hl(p.intro)}</p><span class="go">Read more <span>→</span></span></a>`).join(''):`<div class="empty"><b>No guides match “${esc(q)}”</b>Try a company name like Reliance or HDFC, or <a href="/contact" style="color:var(--g);font-weight:700">ask an advisor</a>.</div>`;
-$('#nl2').innerHTML=ns.length?ns.map(n=>`<article class="ni"><time datetime="${n.date}">${fmtDate(n.date)}</time><h3>${n.url?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${hl(n.title)}</a>`:hl(n.title)}</h3><p>${hl(n.sum)}</p><span class="t2">Regulatory update</span></article>`).join(''):`<div class="empty"><b>No news matches “${esc(q)}”</b>Try “IEPF” or “dividend”.</div>`}
+const all=LIST.filter(p=>(!month||p.date.startsWith(month))&&(!q||[p.title,p.co,p.tk,p.intro].join(' ').toLowerCase().includes(q.toLowerCase())));
+const pages=Math.max(1,Math.ceil(all.length/PER));page=Math.min(page,pages);
+$('#bfil').hidden=!month;$('#bfil').innerHTML=month?`Posts from <b>${monthName(month)}</b> <button type="button" data-all>Show all</button>`:'';
+$('#bl').innerHTML=all.length?all.slice((page-1)*PER,page*PER).map(p=>`<article class="brow"><a class="bimg" href="${postURL(p)}" tabindex="-1" aria-hidden="true">${cover(p)}</a><div><h3><a href="${postURL(p)}">${hl(p.title)}</a></h3><time datetime="${p.date}">${svg('cal',16,2)}${fmtDate(p.date)}</time><p>${hl(p.intro)}</p><a class="more" href="${postURL(p)}" aria-label="Read more: ${esc(p.title)}">» Read more</a></div></article>`).join(''):`<div class="empty"><b>No blogs found</b>Try a company name like Reliance or HDFC, or <a href="/contact" style="color:var(--g);font-weight:700">ask an advisor</a>.</div>`;
+const near=[...Array(pages).keys()].map(i=>i+1).filter(n=>Math.abs(n-page)<=2);
+$('#pgs').hidden=pages<2;
+$('#pgs').innerHTML=(page>1?'<button type="button" data-p="1">First</button><button type="button" data-p="'+(page-1)+'" aria-label="Previous page">«</button>':'')+near.map(n=>`<button type="button" data-p="${n}"${n===page?' aria-current="page"':''}>${n}</button>`).join('')+(page<pages?'<button type="button" data-p="'+(page+1)+'" aria-label="Next page">»</button><button type="button" data-p="'+pages+'">Last</button>':'');
+$$('#arc button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===month)));
+}
+const toList=()=>$('#blogs').scrollIntoView({behavior:still?'auto':'smooth'});
+$('#rec').innerHTML=LIST.slice(0,6).map(p=>`<li><a href="${postURL(p)}">${esc(p.title)}</a></li>`).join('');
+const MONTHS={};LIST.forEach(p=>{const m=p.date.slice(0,7);MONTHS[m]=(MONTHS[m]||0)+1});
+$('#arc').innerHTML=Object.keys(MONTHS).map(m=>`<li><button type="button" data-m="${m}">${monthName(m)} <span>(${MONTHS[m]})</span></button></li>`).join('');
 render();
-$('#q').addEventListener('input',e=>{q=e.target.value.trim();render()});
-addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement.tagName!=='INPUT'&&document.activeElement.tagName!=='TEXTAREA'){e.preventDefault();$('#q').focus()}});
-$$('.seg button').forEach(b=>b.addEventListener('click',()=>{filt=b.dataset.f;$$('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render();if(filt!=='all')$(filt==='blog'?'#blogs':'#news').scrollIntoView({behavior:still?'auto':'smooth'})}));
-if(location.hash==='#news'){filt='news';$$('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='news'));render()}
+$('#q').addEventListener('input',e=>{q=e.target.value.trim();page=1;render()});
+$('#arc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;month=month===b.dataset.m?'':b.dataset.m;page=1;render();toList()});
+$('#bfil').addEventListener('click',e=>{if(e.target.closest('[data-all]')){month='';page=1;render()}});
+$('#pgs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;page=+b.dataset.p;render();toList()});
+
+/* news */
+$('#nl2').innerHTML=NEWS.map(n=>`<article class="ni"><time datetime="${n.date}">${fmtDate(n.date)}</time><h3>${n.url?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)}</h3><p>${esc(n.sum)}</p><span class="t2">Regulatory update</span></article>`).join('');
 
 watchReveal();watchCounts();
 

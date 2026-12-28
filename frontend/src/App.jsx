@@ -58,8 +58,12 @@ const SolutionsPage = lazy(() => import('./pages/landing/SolutionsPage'));
 const NriPage = lazy(() => import('./pages/landing/NriPage'));
 const ResourcesPage = lazy(() => import('./pages/landing/ResourcesPage'));
 const ArticlePage = lazy(() => import('./pages/landing/ArticlePage'));
+const MediaPage = lazy(() => import('./pages/landing/MediaPage'));
+const MediaArticlePage = lazy(() => import('./pages/landing/MediaArticlePage'));
 const ContactPage = lazy(() => import('./pages/landing/ContactPage'));
 const WebsiteContent = lazy(() => import('./pages/super-admin/WebsiteContent'));
+const WebsiteBlogs = lazy(() => import('./pages/super-admin/WebsiteBlogs'));
+const WebsiteMedia = lazy(() => import('./pages/super-admin/WebsiteMedia'));
 const WebsiteEnquiries = lazy(() => import('./pages/super-admin/WebsiteEnquiries'));
 const BecomeAssociatePage = lazy(() => import('./pages/landing/BecomeAssociatePage'));
 import ChatBot from './components/landing/ChatBot';
@@ -109,6 +113,8 @@ function App() {
           <Route path="/nri-search" element={<NriPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/resources" element={<ResourcesPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/resources/:post" element={<ArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/media" element={<MediaPage onOpenLogin={() => setLoginOpen(true)} />} />
+          <Route path="/media/:slug" element={<MediaArticlePage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/contact" element={<ContactPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/reviews" element={<ReviewsPage onOpenLogin={() => setLoginOpen(true)} />} />
           <Route path="/about" element={<AboutPage onOpenLogin={() => setLoginOpen(true)} />} />
@@ -152,6 +158,8 @@ function App() {
             <Route path="super-admin/activity" element={<ProtectedRoute superAdminOnly={true}><Activity /></ProtectedRoute>} />
             <Route path="super-admin/ai-workspace" element={<ProtectedRoute superAdminOnly={true}><MyClaimAI /></ProtectedRoute>} />
             <Route path="super-admin/website-content" element={<ProtectedRoute superAdminOnly={true} contentEditorAllowed={true}><WebsiteContent /></ProtectedRoute>} />
+            <Route path="super-admin/blogs" element={<ProtectedRoute superAdminOnly={true} contentEditorAllowed={true}><WebsiteBlogs /></ProtectedRoute>} />
+            <Route path="super-admin/media" element={<ProtectedRoute superAdminOnly={true} contentEditorAllowed={true}><WebsiteMedia /></ProtectedRoute>} />
             <Route path="super-admin/website-enquiries" element={<ProtectedRoute superAdminOnly={true}><WebsiteEnquiries /></ProtectedRoute>} />
             <Route path="clients" element={<ProtectedRoute superAdminOnly={true}><Clients /></ProtectedRoute>} />
             <Route path="clients/add" element={<ProtectedRoute superAdminOnly={true}><ClientForm /></ProtectedRoute>} />

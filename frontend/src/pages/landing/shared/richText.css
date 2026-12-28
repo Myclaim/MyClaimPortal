@@ -1,0 +1,21 @@
+/* Article text: used by the portal editor and the public article page, so both look the same. */
+.mci-rich.mci-rich{font-size:17px;line-height:1.75;color:#2B3A33;overflow-wrap:anywhere}
+.mci-rich.mci-rich>*+*{margin-top:16px}
+.mci-rich.mci-rich h1,.mci-rich.mci-rich h2,.mci-rich.mci-rich h3,.mci-rich.mci-rich h4{color:#0C1F17;font-weight:800;line-height:1.25;letter-spacing:-.01em}
+.mci-rich.mci-rich h1{font-size:32px}.mci-rich.mci-rich h2{font-size:26px}.mci-rich.mci-rich h3{font-size:21px}.mci-rich.mci-rich h4{font-size:18px}
+.mci-rich.mci-rich>h1,.mci-rich.mci-rich>h2,.mci-rich.mci-rich>h3{margin-top:30px}
+.mci-rich.mci-rich>:first-child{margin-top:0}
+.mci-rich.mci-rich p:empty::before{content:"\00a0"}
+.mci-rich.mci-rich strong,.mci-rich.mci-rich b{font-weight:700}
+.mci-rich.mci-rich ul{list-style:disc;padding-left:28px}.mci-rich.mci-rich ol{list-style:decimal;padding-left:28px}
+.mci-rich.mci-rich ul ul{list-style:circle}.mci-rich.mci-rich li+li,.mci-rich.mci-rich li>ul,.mci-rich.mci-rich li>ol{margin-top:6px}
+.mci-rich.mci-rich a{color:#0F7A36;text-decoration:underline;text-underline-offset:3px}
+.mci-rich.mci-rich blockquote{border-left:4px solid #22C55E;padding:4px 0 4px 18px;font-style:italic}
+.mci-rich.mci-rich img{display:block;max-width:100%;height:auto;border-radius:12px}
+.mci-rich.mci-rich hr{border:0;border-top:1px solid #d9e6dd;margin:28px 0}
+.mci-rich.mci-rich mark{border-radius:3px;padding:0 2px;color:inherit}
+.mci-rich.mci-rich .tablebox,.mci-rich.mci-rich .tableWrapper{overflow-x:auto}
+.mci-rich.mci-rich table{border-collapse:collapse;width:100%;min-width:320px;table-layout:fixed;font-size:.94em}
+.mci-rich.mci-rich th,.mci-rich.mci-rich td{border:1px solid #c9d8cf;padding:9px 12px;text-align:left;vertical-align:top;position:relative}
+.mci-rich.mci-rich th{background:#E9F7EE;font-weight:700;color:#0C1F17;font-size:inherit;text-transform:none;letter-spacing:normal}
+.mci-rich.mci-rich td>p+p,.mci-rich.mci-rich th>p+p{margin-top:8px}

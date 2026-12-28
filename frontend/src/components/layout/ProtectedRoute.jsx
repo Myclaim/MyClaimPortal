@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 const CONTENT_EDITOR_HOME = '/super-admin/website-content';
+const CONTENT_EDITOR_PATHS = [CONTENT_EDITOR_HOME, '/super-admin/blogs', '/super-admin/media'];
 import useAuth from '../../hooks/useAuth';
 
 const ProtectedRoute = ({ children, adminOnly = false, superAdminOnly = false, partnerAllowed = false, contentEditorAllowed = false }) => {
@@ -18,7 +19,7 @@ const ProtectedRoute = ({ children, adminOnly = false, superAdminOnly = false, p
   // (the portal layout wraps every page, so the Website Content path itself must pass here too,
   // otherwise the redirect would loop)
   if (user.role === 'content_editor') {
-    if (contentEditorAllowed || location.pathname.startsWith(CONTENT_EDITOR_HOME)) return children;
+    if (contentEditorAllowed || CONTENT_EDITOR_PATHS.some((p) => location.pathname.startsWith(p))) return children;
     return <Navigate to={CONTENT_EDITOR_HOME} replace />;
   }
 
