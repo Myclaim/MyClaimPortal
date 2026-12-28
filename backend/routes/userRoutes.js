@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getUsers, createUser, enrolClient, updateUser, getUserById, deleteUser, uploadKycDocs, updateEmployeeProfile, getEmployeeProfile, updateClientProfile, getClientProfile, addFamilyMember, addClientFolder, renameClientFolder, deleteClientFolder, updateFamilyMember, bustCache } = require('../controllers/user/userController');
+const { getUsers, createUser, enrolClient, updateUser, getUserById, deleteUser, uploadKycDocs, updateEmployeeProfile, getEmployeeProfile, updateClientProfile, getClientProfile, updateOwnAccount, addFamilyMember, addClientFolder, renameClientFolder, deleteClientFolder, updateFamilyMember, bustCache } = require('../controllers/user/userController');
 const { protect, admin, adminOrSuperPartner } = require('../middleware/authMiddleware');
 const uploadDocs = require('../middleware/docsUploadMiddleware');
 
@@ -14,6 +14,8 @@ router.post('/cache-bust', protect, admin, (req, res) => {
   res.json({ message: 'Cache cleared successfully' });
 });
 
+
+router.patch('/me/account', protect, updateOwnAccount);
 
 router.route('/employee/profile')
   .get(protect, getEmployeeProfile)

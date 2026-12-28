@@ -1,4 +1,4 @@
-import requests
+from .session import session
 
 class ClaimsAPIClient:
     """
@@ -12,7 +12,7 @@ class ClaimsAPIClient:
         GET /api/claims/summary
         """
         try:
-            response = requests.get(f"{self.base_url}/claims/summary", timeout=10)
+            response = session.get(f"{self.base_url}/claims/summary", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -24,7 +24,7 @@ class ClaimsAPIClient:
         GET /api/claims/pending
         """
         try:
-            response = requests.get(f"{self.base_url}/claims/pending", timeout=10)
+            response = session.get(f"{self.base_url}/claims/pending", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:

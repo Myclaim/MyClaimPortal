@@ -59,7 +59,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }) => {
   const handleUpdateProgress = async () => {
     setUpdatingProgress(true);
     try {
-      const endpoint = user?.role === 'employee' ? `/tickets/${ticket._id}/employee/status` : `/tickets/${ticket._id}/status`;
+      const endpoint = user?.role === 'employee' ? `/tickets/${ticket._id}/employee-status` : `/tickets/${ticket._id}/status`;
       await api.patch(endpoint, { progress });
     } catch (err) {
       console.error('Failed to update progress', err);

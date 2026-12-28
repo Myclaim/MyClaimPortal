@@ -1,7 +1,11 @@
+const path = require('path');
 const Ticket = require('../models/Ticket');
 const Activity = require('../models/Activity');
 const Notification = require('../models/Notification');
 const { createActivityAndNotify } = require('../utils/activityHelper');
+const attachPeople = require('../utils/attachPeople');
+const asyncHandler = require('../utils/asyncHandler');
+const { clientIdsOf, canAccessUser, canAccessTicket } = require('../utils/accessScope');
 
 const getTickets = async (req, res) => {
   try {
@@ -12,44 +16,25 @@ const getTickets = async (req, res) => {
 
     const { role, _id } = req.user;
 
-    if (role === 'partner') {
-      const Client = require('../models/client/Client');
-      const myClients = await Client.find({ parent_id: _id }, '_id');
-      const myClientIds = myClients.map(c => c._id);
-      if (query.client) {
-        if (!myClientIds.some(id => id.toString() === query.client.toString())) {
-          return res.status(403).json({ message: 'Unauthorized access to this client' });
-        }
-      } else {
-        query.$or = [{ client: { $in: myClientIds } }, { createdBy: _id }];
-      }
-    } else if (role === 'client') {
+    if (role === 'client') {
       query.client = _id;
     } else if (role === 'employee') {
       query.assignedTo = _id;
-    } else if (role === 'super_partner') {
-      const Partner = require('../models/partner/Partner');
-      const Client = require('../models/client/Client');
-      const networkPartners = await Partner.find({ parent_id: _id }, '_id');
-      const networkPartnerIds = [ _id, ...networkPartners.map(p => p._id) ];
-      const networkClients = await Client.find({ parent_id: { $in: networkPartnerIds } }, '_id');
-      const networkClientIds = networkClients.map(c => c._id);
-      
+    } else if (role === 'partner' || role === 'super_partner') {
       if (query.client) {
-        if (!networkClientIds.some(id => id.toString() === query.client.toString())) {
+        if (!(await canAccessUser(req.user, query.client))) {
           return res.status(403).json({ message: 'Unauthorized access to this client' });
         }
       } else {
-        query.$or = [{ client: { $in: networkClientIds } }, { createdBy: _id }];
+        query.$or = [{ client: { $in: await clientIdsOf(req.user) } }, { createdBy: _id }];
       }
     }
 
     const tickets = await Ticket.find(query)
       .populate({ path: 'client', select: 'name email phone companyName role', model: 'Client' })
-      .populate('assignedTo', 'name email')
-      .populate('createdBy', 'name email')
-      .sort({ createdAt: -1 });
-    res.json(tickets);
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json(await attachPeople(tickets, ['assignedTo', 'createdBy', 'comments.user']));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -59,23 +44,24 @@ const getTicketById = async (req, res) => {
   try {
     const ticket = await Ticket.findById(req.params.id)
       .populate({ path: 'client', select: 'name email phone companyName role', model: 'Client' })
-      .populate('assignedTo', 'name email')
-      .populate('comments.user', 'name email role');
+      .lean();
       
     if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
 
-    if (req.user.role === 'client') {
-      if (!ticket.client || String(ticket.client._id) !== String(req.user._id)) {
-        return res.status(403).json({ message: 'Not authorized to view this ticket' });
-      }
+    if (!(await canAccessTicket(req.user, ticket))) {
+      return res.status(403).json({ message: 'Not authorized to view this ticket' });
     }
-    
+
     const Document = require('../models/Document');
-    const documents = ticket.client ? await Document.find({ user: ticket.client._id }) : [];
+    const documents = await Document.find({
+      $or: [{ ticket_id: ticket._id }, ...(ticket.client ? [{ client_id: ticket.client._id }] : [])],
+    });
 
     const activities = await Activity.find({ ticket: ticket._id })
-      .populate('user', 'name role')
-      .sort({ createdAt: 1 });
+      .sort({ createdAt: 1 })
+      .lean();
+    await attachPeople(ticket, ['assignedTo', 'createdBy', 'comments.user']);
+    await attachPeople(activities, ['user']);
 
     res.json({ ticket, documents, activities });
   } catch (error) {
@@ -87,6 +73,9 @@ const createTicket = async (req, res) => {
   const { clientId, hubType, subject, companyName, service, priority, assignedTo, notes, mappedStore, shares, folio, isin, estValue, ticketNo: customTicketNo } = req.body;
   if (!clientId || !service) {
     return res.status(400).json({ message: 'clientId and service are required' });
+  }
+  if (!(await canAccessUser(req.user, clientId))) {
+    return res.status(403).json({ message: 'Not authorized to create a ticket for this client' });
   }
   let calculatedDueDate = new Date();
   if (priority === 'urgent') calculatedDueDate.setDate(calculatedDueDate.getDate() + 1);
@@ -146,7 +135,6 @@ const createTicket = async (req, res) => {
   });
 
   await ticket.populate({ path: 'client', select: 'name email phone companyName role', model: 'Client' });
-  await ticket.populate('assignedTo', 'name email');
 
   const Client = require('../models/client/Client');
   const User = require('../models/User');
@@ -164,13 +152,15 @@ const createTicket = async (req, res) => {
     type: 'ticket_created'
   });
 
-  res.status(201).json(ticket);
+  res.status(201).json(await attachPeople(ticket.toObject(), ['assignedTo', 'createdBy']));
 };
 
 const updateTicketStatus = async (req, res) => {
   const { status, progress, notes, stages } = req.body;
   const ticket = await Ticket.findById(req.params.id);
   if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+  if (req.user.role === 'client') return res.status(403).json({ message: 'Clients cannot change the ticket status' });
+  if (!(await canAccessTicket(req.user, ticket))) return res.status(403).json({ message: 'Not authorized for this ticket' });
 
   const oldStatus = ticket.status;
   ticket.status = status || ticket.status;
@@ -280,7 +270,7 @@ const updateEmployeeTicketStatus = async (req, res) => {
       user: req.user._id,
       type: 'task_completed',
       title: 'Task Completed',
-      message: `You successfully marked Ticket #${ticket.ticketId} as completed.`,
+      message: `You successfully marked Ticket #${ticket.ticketNo || ticket._id} as completed.`,
       link: `?tab=ticket-detail&id=${ticket._id}`
     });
   }
@@ -313,7 +303,8 @@ const assignTicket = async (req, res) => {
   let assignedUser = await User.findById(userId).lean();
   if (!assignedUser) {
     const Employee = require('../models/employee/Employee');
-    assignedUser = await Employee.findById(userId).lean();
+    const Admin = require('../models/admin/Admin');
+    assignedUser = (await Employee.findById(userId).lean()) || (await Admin.findById(userId).lean());
   }
   const assigneeName = assignedUser ? assignedUser.name : 'Unknown';
   const assignerName = req.user.name || 'System';
@@ -330,7 +321,7 @@ const assignTicket = async (req, res) => {
       user: userId,
       type: isReassigned ? 'ticket_reassigned' : 'ticket_assigned',
       title: isReassigned ? 'Ticket Reassigned' : 'New Ticket Assigned',
-      message: `Ticket #${ticket.ticketId} (${ticket.service}) has been assigned to you.`,
+      message: `Ticket #${ticket.ticketNo || ticket._id} (${ticket.service}) has been assigned to you.`,
       link: `?tab=ticket-detail&id=${ticket._id}`
     });
   }
@@ -344,6 +335,7 @@ const addTicketComment = async (req, res) => {
 
   const ticket = await Ticket.findById(req.params.id);
   if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+  if (!(await canAccessTicket(req.user, ticket))) return res.status(403).json({ message: 'Not authorized for this ticket' });
 
   ticket.comments.push({
     user: req.user._id,
@@ -351,7 +343,7 @@ const addTicketComment = async (req, res) => {
   });
   
   await ticket.save();
-  await ticket.populate({ path: 'comments.user', select: 'name role' });
+  const withNames = await attachPeople(ticket.toObject(), ['assignedTo', 'createdBy', 'comments.user']);
   
   await Activity.create({
     action: `Comment added to Ticket in ${ticket.hubType || 'Service Hub'} (${ticket.service}) by ${req.user.name || 'User'}`,
@@ -364,7 +356,7 @@ const addTicketComment = async (req, res) => {
       user: ticket.assignedTo,
       type: 'comment_added',
       title: 'Admin Comment Added',
-      message: `Admin added a comment on Ticket #${ticket.ticketId}.`,
+      message: `Admin added a comment on Ticket #${ticket.ticketNo || ticket._id}.`,
       link: `?tab=ticket-detail&id=${ticket._id}`
     });
   }
@@ -381,10 +373,10 @@ const addTicketComment = async (req, res) => {
   
   const io = req.app.get('io');
   if (io) {
-    io.emit('ticket_comment', { ticketId: ticket._id, comment: ticket.comments[ticket.comments.length - 1], clientId: ticket.client });
+    io.emit('ticket_comment', { ticketId: ticket._id, comment: withNames.comments[withNames.comments.length - 1], clientId: ticket.client });
   }
 
-  res.json(ticket);
+  res.json(withNames);
 };
 
 const bulkUpdateTickets = async (req, res) => {
@@ -394,9 +386,9 @@ const bulkUpdateTickets = async (req, res) => {
   }
 
   if (action === 'status') {
-    await Ticket.updateMany({ _id: { $in: ticketIds } }, { status: payload.status });
+    await Ticket.updateMany({ _id: { $in: ticketIds } }, { status: payload?.status }, { runValidators: true });
   } else if (action === 'assign') {
-    await Ticket.updateMany({ _id: { $in: ticketIds } }, { assignedTo: payload.userId });
+    await Ticket.updateMany({ _id: { $in: ticketIds } }, { assignedTo: payload?.userId });
   } else {
     return res.status(400).json({ message: 'Invalid bulk action' });
   }
@@ -445,14 +437,16 @@ const escalateTicket = async (req, res) => {
 const addTicketAttachment = async (req, res) => {
   const ticket = await Ticket.findById(req.params.id);
   if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+  if (!(await canAccessTicket(req.user, ticket))) return res.status(403).json({ message: 'Not authorized for this ticket' });
 
   if (!req.files || req.files.length === 0) {
     return res.status(400).json({ message: 'No files uploaded' });
   }
 
+  // link to where the file was really saved
   const newAttachments = req.files.map(file => ({
     name: file.originalname,
-    url: `/uploads/documents/tickets/${ticket._id}/${file.filename}`,
+    url: '/' + file.path.substring(file.path.lastIndexOf('uploads' + path.sep + 'documents')).replace(/\\/g, '/'),
   }));
 
   ticket.attachments.push(...newAttachments);
@@ -540,7 +534,7 @@ const updateTicketDetails = async (req, res) => {
     const ticket = await Ticket.findById(req.params.id);
     if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
     
-    const { shares, folio, isin, estValue, companyName, service } = req.body;
+    const { shares, folio, isin, estValue, companyName, service, holders, notes, dueDate } = req.body;
     
     if (shares !== undefined) ticket.shares = shares;
     if (folio !== undefined) ticket.folio = folio;
@@ -548,6 +542,9 @@ const updateTicketDetails = async (req, res) => {
     if (estValue !== undefined) ticket.estValue = estValue;
     if (companyName !== undefined) ticket.companyName = companyName;
     if (service !== undefined) ticket.service = service;
+    if (holders !== undefined) ticket.holders = holders;
+    if (notes !== undefined) ticket.notes = notes;
+    if (dueDate !== undefined) ticket.dueDate = dueDate || null;
     
     const updated = await ticket.save();
     res.json(updated);
@@ -558,16 +555,16 @@ const updateTicketDetails = async (req, res) => {
 
 
 module.exports = {
-  getTickets,
-  getTicketById,
-  createTicket,
-  updateTicketStatus,
-  updateEmployeeTicketStatus,
-  assignTicket,
-  addTicketComment,
-  bulkUpdateTickets,
-  escalateTicket,
-  addTicketAttachment,
-  updateTicketStages,
-  updateTicketDetails
+  getTickets: asyncHandler(getTickets),
+  getTicketById: asyncHandler(getTicketById),
+  createTicket: asyncHandler(createTicket),
+  updateTicketStatus: asyncHandler(updateTicketStatus),
+  updateEmployeeTicketStatus: asyncHandler(updateEmployeeTicketStatus),
+  assignTicket: asyncHandler(assignTicket),
+  addTicketComment: asyncHandler(addTicketComment),
+  bulkUpdateTickets: asyncHandler(bulkUpdateTickets),
+  escalateTicket: asyncHandler(escalateTicket),
+  addTicketAttachment: asyncHandler(addTicketAttachment),
+  updateTicketStages: asyncHandler(updateTicketStages),
+  updateTicketDetails: asyncHandler(updateTicketDetails),
 };

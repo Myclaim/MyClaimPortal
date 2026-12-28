@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SERVER_URL } from '../../services/serverUrl';
 import axios from 'axios';
 import { Upload, FileText, Download, Eye, X, RefreshCw, Clock, Building2, AlertCircle, Folder, FolderOpen, ArrowLeft } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -12,7 +13,7 @@ const ClientDocumentsHub = ({ documents = [], clientProfile, user, onRefresh, th
   const vCard = isLight ? '#ffffff' : 'rgba(30, 41, 59, 0.5)';
   const vCardSoft = isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.3)';
   const vBorder = isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.08)';
-  const BASE_URL = import.meta.env.DEV ? 'http://localhost:5005' : 'https://myclaimportal.onrender.com';
+  const BASE_URL = SERVER_URL;
   const [activeSubTab, setActiveSubTab] = useState('Client Documents');
   const [selectedFolder, setSelectedFolder] = useState(null);
   const [uploading, setUploading] = useState(false);

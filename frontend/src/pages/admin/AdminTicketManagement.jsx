@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { io } from 'socket.io-client';
-import { SOCKET_URL } from '../../hooks/useSocket';
+import { SERVER_URL } from '../../services/serverUrl';
+import { connectSocket } from '../../hooks/useSocket';
 import {
   Ticket, Search, RefreshCw, X, AlertTriangle,
   CheckCircle2, Loader2, Clock, Upload, MessageSquare, UserCheck,
@@ -178,7 +178,7 @@ const AdminTicketManagement = () => {
     };
     init();
 
-    const socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+    const socket = connectSocket();
     socket.on('ticket_created', () => fetchTickets());
     socket.on('ticket_updated', () => fetchTickets());
 
@@ -609,7 +609,7 @@ const AdminTicketManagement = () => {
                          <span>Uploaded by {doc.uploaded_by?.name || 'Unknown'} • {fmt(doc.createdAt)} • {doc.file_type?.toUpperCase()}</span>
                          <div style={{ display: 'flex', gap: 8 }}>
                            <button onClick={() => setPreviewDoc(doc)} style={{ background: 'none', border: 'none', color: 'var(--accent-green)', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>Preview</button>
-                           <a href={`https://myclaimportal.onrender.com${doc.file_url}`} download target="_blank" rel="noreferrer" style={{ color: 'var(--blue)', textDecoration: 'none', fontWeight: 700 }}>Download</a>
+                           <a href={`${SERVER_URL}${doc.file_url}`} download target="_blank" rel="noreferrer" style={{ color: 'var(--blue)', textDecoration: 'none', fontWeight: 700 }}>Download</a>
                          </div>
                       </div>
                     </div>
@@ -878,7 +878,7 @@ const AdminTicketManagement = () => {
                </div>
              </div>
              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-               {['admin', 'super_admin'].includes(user?.role) && (
+               {['admin', 'super_admin'].includes(currentUser?.role) && (
                  <>
                    <button 
                      onClick={async () => {

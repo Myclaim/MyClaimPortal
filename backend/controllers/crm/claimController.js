@@ -1,11 +1,16 @@
 const Claim = require('../../models/Claim');
 const Activity = require('../../models/Activity');
+const asyncHandler = require('../../utils/asyncHandler');
+const { isAdmin } = require('../../utils/accessScope');
 const { createActivityAndNotify } = require('../../utils/activityHelper');
 
 // @desc    Get all claims
 // @route   GET /api/claims
 // @access  Private
 const getClaims = async (req, res) => {
+  // These claims carry only a client name, so they cannot be shown per client
+  if (!isAdmin(req.user)) return res.json([]);
+
   const { client_id } = req.query;
   const filter = client_id ? { $or: [{ client_id }, { userId: client_id }] } : {};
   const claims = await Claim.find(filter).sort({ createdAt: -1 });
@@ -81,8 +86,8 @@ const updateClaimStatus = async (req, res) => {
 };
 
 module.exports = {
-  getClaims,
-  getClaimById,
-  createClaim,
-  updateClaimStatus,
+  getClaims: asyncHandler(getClaims),
+  getClaimById: asyncHandler(getClaimById),
+  createClaim: asyncHandler(createClaim),
+  updateClaimStatus: asyncHandler(updateClaimStatus),
 };

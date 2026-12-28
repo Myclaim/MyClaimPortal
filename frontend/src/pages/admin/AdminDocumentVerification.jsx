@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SERVER_URL } from '../../services/serverUrl';
 import { Search, Filter, FileText, CheckCircle, XCircle, Clock, Eye, AlertTriangle } from 'lucide-react';
 import api from '../../services/api';
 
@@ -193,7 +194,7 @@ const AdminDocumentVerification = () => {
               <div style={{ flex: '2', background: 'var(--bg)', borderRight: '1px solid var(--border)', position: 'relative' }}>
                 {selectedDoc.file_url ? (
                   <iframe 
-                    src={`https://myclaimportal.onrender.com${selectedDoc.file_url}`} 
+                    src={`${SERVER_URL}${selectedDoc.file_url}`} 
                     style={{ width: '100%', height: '100%', border: 'none' }} 
                     title="Document Preview"
                   />

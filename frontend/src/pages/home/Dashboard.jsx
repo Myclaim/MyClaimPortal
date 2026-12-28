@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell, X, User as UserIcon, Search, ChevronDown, ChevronRight, Menu, RefreshCw,
-  Shield, Key, Settings, LogOut, Check, Sliders, Lock, Mail, Phone, Globe, Moon, Sun
+  Shield, Key, Settings, LogOut, Check, Lock, Mail, Phone, Globe, Moon, Sun
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
@@ -22,12 +22,6 @@ const fmtDate = () => {
 };
 const fmtTime = () => new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
-const MOCK_NOTIFS = [
-  { id: 1, title: 'Claim Prediction Updated', sub: 'Recovery forecast refreshed for Q3', time: '2m ago', color: '#17E6A1', read: false },
-  { id: 2, title: 'Manager Invited', sub: 'Rajesh K accepted admin invite', time: '15m ago', color: '#3b82f6', read: false },
-  { id: 3, title: 'AI Audit Completed', sub: 'All 34 nodes passed integrity check', time: '1h ago', color: '#a78bfa', read: true },
-];
-
 const ROLE_LABEL = {
   super_admin: 'Super Admin',
   admin: 'Admin',
@@ -47,12 +41,12 @@ const PAGE_TITLE = {
 };
 
 const Dashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile]             = useState(false);
-  const [profileModal, setProfileModal]           = useState(null); // 'profile' | 'security' | 'preferences'
+  const [profileModal, setProfileModal]           = useState(null); // 'profile' | 'security'
   const [loading, setLoading]   = useState(true);
   const [lastSync, setLastSync] = useState(fmtTime());
   const [now, setNow]           = useState(fmtDate());
@@ -61,9 +55,9 @@ const Dashboard = () => {
 
   // Form states for profile modals
   const [profileForm, setProfileForm] = useState({
-    name: user?.name || 'System Admin',
-    email: user?.email || 'admin@myclaim.com',
-    phone: '+91 98765 43210',
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
     role: ROLE_LABEL[user?.role] ?? 'Super Admin',
     org: 'MyClaim Wealth Management'
   });
@@ -71,15 +65,7 @@ const Dashboard = () => {
   const [securityForm, setSecurityForm] = useState({
     currentPass: '',
     newPass: '',
-    confirmPass: '',
-    tfaEnabled: true
-  });
-
-  const [prefForm, setPrefForm] = useState({
-    theme: 'dark',
-    currency: 'INR (₹)',
-    autoSync: '30s',
-    emailAlerts: true
+    confirmPass: ''
   });
 
   const [stats, setStats] = useState({
@@ -93,25 +79,64 @@ const Dashboard = () => {
   const searchRef  = useRef(null);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
 
-  const SEARCHABLE_ENTITIES = [
-    { id: 'o1', type: 'Organization', title: 'Apex Capital Ltd', sub: 'Mumbai Hub • 142 Active Clients', link: '/admin-list' },
-    { id: 'o2', type: 'Organization', title: 'Starlight Mutual Funds', sub: 'Delhi NCR • IEPF Portfolio', link: '/admin-list' },
-    { id: 'o3', type: 'Organization', title: 'Nexus Global Wealth', sub: 'Bangalore Tech Park • 89 Clients', link: '/admin-list' },
-    { id: 'o4', type: 'Organization', title: 'Zenith Holdings', sub: 'Gujarat Circle • Corporate Accounts', link: '/admin-list' },
-    { id: 'c1', type: 'Client', title: 'Vikram Malhotra', sub: 'CLI-8821 • ₹1.2 Cr Recovered', link: '/clients' },
-    { id: 'c2', type: 'Client', title: 'Ananya Sharma', sub: 'CLI-9043 • IEPF Claim Pending', link: '/clients' },
-    { id: 'c3', type: 'Client', title: 'Rajesh Kumar', sub: 'CLI-5519 • Dividend Recovery', link: '/clients' },
-    { id: 'cl1', type: 'Claim', title: 'CLM-90210 - Tata Motors IEPF', sub: 'Status: Approved • ₹45.2 L', link: '/claims' },
-    { id: 'cl2', type: 'Claim', title: 'CLM-88402 - Reliance Dividend', sub: 'Status: Under Verification', link: '/claims' },
-  ];
+  // Search box: real people from the database
+  const [people, setPeople] = useState([]);
+  const canSearch = ['super_admin', 'admin'].includes(user?.role);
+  useEffect(() => {
+    if (!canSearch) return;
+    const lists = user.role === 'admin' ? ['/users', '/users?role=client'] : ['/users'];
+    Promise.all(lists.map((url) => api.get(url)))
+      .then((all) => setPeople(all.flatMap((r) => (Array.isArray(r.data) ? r.data : []))))
+      .catch((err) => console.error('Search list error:', err));
+  }, [canSearch, user?.role]);
 
-  const searchResults = searchVal.trim()
-    ? SEARCHABLE_ENTITIES.filter(item =>
-        item.title.toLowerCase().includes(searchVal.toLowerCase()) ||
-        item.sub.toLowerCase().includes(searchVal.toLowerCase()) ||
-        item.type.toLowerCase().includes(searchVal.toLowerCase())
-      )
+  const linkFor = (p) => (user?.role !== 'super_admin' ? null : {
+    client: `/clients/${p._id}`, partner: `/partners/${p._id}`, super_partner: `/super-partners/${p._id}`, admin: '/admin-list',
+  }[p.role] || '/users');
+
+  const term = searchVal.trim().toLowerCase();
+  const searchResults = term
+    ? people
+        .filter((p) => [p.name, p.email, p.phone, p.client_id_ref].some((v) => String(v || '').toLowerCase().includes(term)))
+        .slice(0, 20)
+        .map((p) => ({ id: p._id, type: ROLE_LABEL[p.role] || 'User', title: p.name || p.email, sub: [p.client_id_ref, p.email, p.phone].filter(Boolean).join(' • '), link: linkFor(p) }))
     : [];
+
+  const [notifs, setNotifs] = useState([]);
+  useEffect(() => {
+    api.get('/notifications')
+      .then(({ data }) => setNotifs(Array.isArray(data) ? data : data.notifications || []))
+      .catch((err) => console.error('Notifications error:', err));
+  }, []);
+
+  const readNotif = async (n) => {
+    if (n.isRead) return;
+    setNotifs((list) => list.map((x) => (x._id === n._id ? { ...x, isRead: true } : x)));
+    api.patch(`/notifications/${n._id}/read`).catch((err) => console.error(err));
+  };
+
+  // Profile and password windows
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const openModal = (name) => { setFormError(''); setShowProfile(false); setProfileModal(name); };
+  const saveAccount = async (changes, doneText) => {
+    setSaving(true);
+    setFormError('');
+    try {
+      const { data } = await api.patch('/users/me/account', changes);
+      updateUser(data);
+      setSecurityForm({ currentPass: '', newPass: '', confirmPass: '' });
+      setProfileModal(null);
+      alert(doneText);
+    } catch (err) {
+      setFormError(err.response?.data?.message || 'Could not save. Please try again.');
+    } finally { setSaving(false); }
+  };
+  const savePassword = () => {
+    if (securityForm.newPass.length < 6) return setFormError('The new password must have at least 6 characters.');
+    if (securityForm.newPass !== securityForm.confirmPass) return setFormError('The two new passwords are not the same.');
+    saveAccount({ currentPassword: securityForm.currentPass, newPassword: securityForm.newPass }, 'Password changed.');
+  };
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -163,7 +188,7 @@ const Dashboard = () => {
     ? (user.name.toLowerCase().includes('admin') ? user.name : user.name.split(' ')[0])
     : ROLE_LABEL[user?.role] ?? 'User';
 
-  const unread = MOCK_NOTIFS.filter(n => !n.read).length;
+  const unread = notifs.filter(n => !n.isRead).length;
 
   const handleSignOut = () => {
     setShowProfile(false);
@@ -246,10 +271,10 @@ const Dashboard = () => {
             onKeyDown={e => {
               if (e.key === 'Enter' && searchVal.trim()) {
                 setShowSearchDropdown(false);
-                navigate('/admin-list');
+                if (searchResults[0]?.link) navigate(searchResults[0].link);
               }
             }}
-            placeholder="Search Organizations..."
+            placeholder="Search name, email, phone..."
             style={{
               width: '100%', paddingLeft: 40, paddingRight: searchVal ? 36 : 14, height: 46,
               background: 'rgba(255,255,255,.06)', border: searchVal ? '1px solid #17E6A1' : '1px solid rgba(255,255,255,.12)',
@@ -274,7 +299,7 @@ const Dashboard = () => {
             }}>
               <div style={{ padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 11, fontWeight: 800, color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>Search Results ({searchResults.length})</span>
-                <span style={{ fontSize: 10, color: '#17E6A1' }}>Press Enter to view all</span>
+                <span style={{ fontSize: 10, color: '#17E6A1' }}>Press Enter to open the first</span>
               </div>
 
               <div style={{ maxHeight: 280, overflowY: 'auto' }}>
@@ -284,7 +309,7 @@ const Dashboard = () => {
                       key={item.id}
                       onClick={() => {
                         setShowSearchDropdown(false);
-                        navigate(item.link);
+                        if (item.link) navigate(item.link);
                       }}
                       style={{
                         padding: '10px 14px', borderBottom: '1px solid rgba(255,255,255,0.04)',
@@ -367,23 +392,26 @@ const Dashboard = () => {
                 </div>
                 <X size={16} style={{ cursor: 'pointer', color: 'var(--text-muted)' }} onClick={() => setShowNotifications(false)} />
               </div>
-              {MOCK_NOTIFS.map((n) => (
-                <div key={n.id} className="notif-row" style={{
+              {notifs.length === 0 && (
+                <div style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-muted)' }}>No notifications yet.</div>
+              )}
+              {notifs.slice(0, 5).map((n) => (
+                <div key={n._id} className="notif-row" onClick={() => readNotif(n)} style={{
                   display: 'flex', gap: 12, padding: '14px 18px',
                   borderBottom: '1px solid rgba(255,255,255,.04)',
-                  background: !n.read ? 'rgba(0,208,132,.03)' : 'transparent',
+                  background: !n.isRead ? 'rgba(0,208,132,.03)' : 'transparent',
                   cursor: 'pointer', transition: 'background .15s'
                 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: `${n.color}18`, color: n.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(23,230,161,.1)', color: '#17E6A1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Bell size={15} />
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{n.title}</span>
-                      {!n.read && <span style={{ width: 7, height: 7, borderRadius: '50%', background: n.color, flexShrink: 0, marginTop: 4 }} />}
+                      {!n.isRead && <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#17E6A1', flexShrink: 0, marginTop: 4 }} />}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>{n.sub}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-light)', marginTop: 4 }}>{n.time}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>{n.message}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-light)', marginTop: 4 }}>{new Date(n.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
                   </div>
                 </div>
               ))}
@@ -428,7 +456,7 @@ const Dashboard = () => {
             }}>
               <div
                 className="profile-item"
-                onClick={() => { setShowProfile(false); setProfileModal('profile'); }}
+                onClick={() => openModal('profile')}
                 style={{ padding: '12px 16px', fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', transition: 'background .15s', display: 'flex', alignItems: 'center', gap: 10 }}
               >
                 <UserIcon size={15} color="#17E6A1" /> Profile Settings
@@ -436,18 +464,10 @@ const Dashboard = () => {
 
               <div
                 className="profile-item"
-                onClick={() => { setShowProfile(false); setProfileModal('security'); }}
+                onClick={() => openModal('security')}
                 style={{ padding: '12px 16px', fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', transition: 'background .15s', display: 'flex', alignItems: 'center', gap: 10 }}
               >
                 <Lock size={15} color="#3b82f6" /> Account Security
-              </div>
-
-              <div
-                className="profile-item"
-                onClick={() => { setShowProfile(false); setProfileModal('preferences'); }}
-                style={{ padding: '12px 16px', fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer', transition: 'background .15s', display: 'flex', alignItems: 'center', gap: 10 }}
-              >
-                <Sliders size={15} color="#a78bfa" /> Preferences
               </div>
 
               <div style={{ height: 1, background: 'rgba(255,255,255,.06)', margin: '4px 0' }} />
@@ -509,7 +529,8 @@ const Dashboard = () => {
                 <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>Email Address</label>
                 <input
                   value={profileForm.email}
-                  onChange={e => setProfileForm({ ...profileForm, email: e.target.value })}
+                  disabled
+                  title="The email is your login. Ask the Super Admin to change it."
                   style={{ width: '100%', padding: '10px 14px', background: '#070D18', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '13px', outline: 'none' }}
                 />
               </div>
@@ -533,15 +554,14 @@ const Dashboard = () => {
               </div>
             </div>
 
+            {formError && <p role="alert" style={{ margin: '0 0 14px', color: '#f87171', fontSize: 13, fontWeight: 600 }}>{formError}</p>}
             <div style={{ display: 'flex', gap: '12px' }}>
               <button onClick={() => setProfileModal(null)} style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '10px', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  alert('Profile settings saved successfully!');
-                  setProfileModal(null);
-                }}
+                disabled={saving}
+                onClick={() => saveAccount({ name: profileForm.name, ...(profileForm.phone.trim() && { phone: profileForm.phone }) }, 'Profile saved.')}
                 style={{ flex: 1, background: 'linear-gradient(135deg,#00D084,#17E6A1)', color: '#000', border: 'none', padding: '10px', borderRadius: '10px', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
               >
                 Save Changes
@@ -570,7 +590,7 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#fff' }}>Account Security</h3>
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Password change & 2FA security controls</span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Change your password</span>
                 </div>
               </div>
               <button onClick={() => setProfileModal(null)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
@@ -612,117 +632,19 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff' }}>Two-Factor Authentication (2FA)</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Require TOTP code on login</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={securityForm.tfaEnabled}
-                  onChange={e => setSecurityForm({ ...securityForm, tfaEnabled: e.target.checked })}
-                  style={{ width: 18, height: 18, accentColor: '#00D084', cursor: 'pointer' }}
-                />
-              </div>
             </div>
 
+            {formError && <p role="alert" style={{ margin: '0 0 14px', color: '#f87171', fontSize: 13, fontWeight: 600 }}>{formError}</p>}
             <div style={{ display: 'flex', gap: '12px' }}>
               <button onClick={() => setProfileModal(null)} style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '10px', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  alert('Security credentials updated successfully!');
-                  setProfileModal(null);
-                }}
+                disabled={saving}
+                onClick={savePassword}
                 style={{ flex: 1, background: '#3b82f6', color: '#fff', border: 'none', padding: '10px', borderRadius: '10px', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
               >
                 Update Security
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── PREFERENCES MODAL ── */}
-      {profileModal === 'preferences' && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 9999,
-          background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(8px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-        }}>
-          <div style={{
-            background: '#0B1220', border: '1px solid rgba(255,255,255,0.12)',
-            borderRadius: '24px', width: '100%', maxWidth: '520px', padding: '28px',
-            boxShadow: '0 25px 50px rgba(0,0,0,0.6)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(167, 139, 250, 0.15)', color: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Sliders size={20} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 900, color: '#fff' }}>System Preferences</h3>
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Configure portal layout & alert settings</span>
-                </div>
-              </div>
-              <button onClick={() => setProfileModal(null)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
-              <div>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>Default Currency Display</label>
-                <select
-                  value={prefForm.currency}
-                  onChange={e => setPrefForm({ ...prefForm, currency: e.target.value })}
-                  style={{ width: '100%', padding: '10px 14px', background: '#070D18', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '13px', outline: 'none' }}
-                >
-                  <option value="INR (₹)">INR (₹ Lakhs & Crores)</option>
-                  <option value="USD ($)">USD ($ Millions)</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px', display: 'block' }}>Data Auto-Sync Frequency</label>
-                <select
-                  value={prefForm.autoSync}
-                  onChange={e => setPrefForm({ ...prefForm, autoSync: e.target.value })}
-                  style={{ width: '100%', padding: '10px 14px', background: '#070D18', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', color: '#fff', fontSize: '13px', outline: 'none' }}
-                >
-                  <option value="15s">Every 15 Seconds (High Realtime)</option>
-                  <option value="30s">Every 30 Seconds (Balanced)</option>
-                  <option value="60s">Every 60 Seconds (Low Network Bandwidth)</option>
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'rgba(255,255,255,0.03)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff' }}>Email Activity Notifications</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Send daily digest for new claims & audit reports</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={prefForm.emailAlerts}
-                  onChange={e => setPrefForm({ ...prefForm, emailAlerts: e.target.checked })}
-                  style={{ width: 18, height: 18, accentColor: '#00D084', cursor: 'pointer' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button onClick={() => setProfileModal(null)} style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', padding: '10px', borderRadius: '10px', fontWeight: 700, fontSize: '12px', cursor: 'pointer' }}>
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  alert('Preferences saved!');
-                  setProfileModal(null);
-                }}
-                style={{ flex: 1, background: '#a78bfa', color: '#000', border: 'none', padding: '10px', borderRadius: '10px', fontWeight: 800, fontSize: '12px', cursor: 'pointer' }}
-              >
-                Save Preferences
               </button>
             </div>
           </div>

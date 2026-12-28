@@ -1,4 +1,4 @@
-import requests
+from .session import session
 
 class EmployeesAPIClient:
     """
@@ -12,7 +12,7 @@ class EmployeesAPIClient:
         GET summary metrics compiled from employee workloads
         """
         try:
-            response = requests.get(f"{self.base_url}/employees/workload", timeout=10)
+            response = session.get(f"{self.base_url}/employees/workload", timeout=10)
             response.raise_for_status()
             workloads = response.json()
             return {
@@ -28,7 +28,7 @@ class EmployeesAPIClient:
         GET /api/employees/workload
         """
         try:
-            response = requests.get(f"{self.base_url}/employees/workload", timeout=10)
+            response = session.get(f"{self.base_url}/employees/workload", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -40,7 +40,7 @@ class EmployeesAPIClient:
         GET /api/employees/tasks
         """
         try:
-            response = requests.get(f"{self.base_url}/employees/tasks", timeout=10)
+            response = session.get(f"{self.base_url}/employees/tasks", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -52,7 +52,7 @@ class EmployeesAPIClient:
         GET /api/employees/performance
         """
         try:
-            response = requests.get(f"{self.base_url}/employees/performance", timeout=10)
+            response = session.get(f"{self.base_url}/employees/performance", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:

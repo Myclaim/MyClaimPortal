@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const attachPeople = require('../utils/attachPeople');
 const { protect, admin } = require('../middleware/authMiddleware');
 const PartnerRequest = require('../models/PartnerRequest');
 const Notification = require('../models/Notification');
-const User = require('../models/User');
+const { resolveHierarchyRecipients } = require('../utils/activityHelper');
 
 // POST /api/partner-requests  — submit a "Become a Partner" request (guest or authenticated)
 router.post('/', async (req, res) => {
@@ -41,7 +42,7 @@ router.post('/', async (req, res) => {
       try {
         const token = req.headers.authorization.split(' ')[1];
         const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret123');
+        const decoded = jwt.verify(token, require('../config/jwtSecret')());
         userId = decoded.id || null;
       } catch (_) {
         // Token invalid or expired, continue as guest
@@ -67,10 +68,11 @@ router.post('/', async (req, res) => {
     });
 
     // Notify superadmins/admins
-    const admins = await User.find({ role: { $in: ['admin', 'superadmin', 'super_admin'] } });
-    const notificationPromises = admins.map((adm) =>
+    const adminIds = await resolveHierarchyRecipients(null);
+    const notificationPromises = adminIds.map((id) =>
       Notification.create({
-        userId: adm._id,
+        user: id,
+        userId: id,
         title: '🤝 New Partner Request',
         message: `${finalName} (${profession || 'Associate'}) wants to join as a partner.\nPhone: ${finalPhone} | Email: ${finalEmail || 'N/A'}${city ? ` | City: ${city}` : ''}`,
         type: 'partner_request',
@@ -118,10 +120,11 @@ router.get('/', protect, admin, async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(Number(limit))
-        .populate('userId', 'name email phone avatar')
-        .populate('reviewedBy', 'name email'),
+        .lean(),
       PartnerRequest.countDocuments(filter),
     ]);
+
+    await attachPeople(requests, ['userId', 'reviewedBy']);
 
     res.json({
       success: true,

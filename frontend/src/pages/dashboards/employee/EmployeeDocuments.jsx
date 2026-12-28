@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { SERVER_URL } from '../../../services/serverUrl';
 import {
   Search, Upload, FileText, Download, Loader2, ListFilter,
   CheckCircle2, X, Clock, FileImage, File
@@ -240,7 +241,7 @@ const EmployeeDocuments = () => {
                       <td>
                         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                           <a 
-                            href={`https://myclaimportal.onrender.com${doc.file_url}`} 
+                            href={`${SERVER_URL}${doc.file_url}`} 
                             download 
                             target="_blank" 
                             rel="noreferrer"

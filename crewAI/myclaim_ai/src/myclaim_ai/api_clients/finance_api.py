@@ -1,4 +1,4 @@
-import requests
+from .session import session
 
 class FinanceAPIClient:
     """
@@ -12,13 +12,13 @@ class FinanceAPIClient:
         GET compiled financial summary metrics
         """
         try:
-            response = requests.get(f"{self.base_url}/finance/revenue", timeout=10)
+            response = session.get(f"{self.base_url}/finance/revenue", timeout=10)
             response.raise_for_status()
             revenue_data = response.json()
             
             collections_data = {}
             try:
-                col_res = requests.get(f"{self.base_url}/finance/collections", timeout=5)
+                col_res = session.get(f"{self.base_url}/finance/collections", timeout=5)
                 if col_res.status_code == 200:
                     collections_data = col_res.json()
             except Exception:
@@ -46,7 +46,7 @@ class FinanceAPIClient:
         GET /api/finance/revenue
         """
         try:
-            response = requests.get(f"{self.base_url}/finance/revenue", timeout=10)
+            response = session.get(f"{self.base_url}/finance/revenue", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -58,7 +58,7 @@ class FinanceAPIClient:
         GET /api/finance/collections
         """
         try:
-            response = requests.get(f"{self.base_url}/finance/collections", timeout=10)
+            response = session.get(f"{self.base_url}/finance/collections", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -70,7 +70,7 @@ class FinanceAPIClient:
         GET /api/finance/payments
         """
         try:
-            response = requests.get(f"{self.base_url}/finance/payments", timeout=10)
+            response = session.get(f"{self.base_url}/finance/payments", timeout=10)
             response.raise_for_status()
             return response.json()
         except Exception as e:

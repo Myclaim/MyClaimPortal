@@ -342,6 +342,9 @@ const Users = () => {
   const currentStepData = activeSteps[modalStep - 1] || activeSteps[0];
   const activeStepId = currentStepData.id;
 
+  // roles without their own list (client, team ...) use the default list
+  const resolveRoleForPermissions = (role) => (ROLE_PERMISSIONS[role] && ROLE_SIDEBAR_ACCESS[role] ? role : 'default');
+
   const ROLE_PERMISSIONS = {
     super_admin: [
       { label: 'Create Leads', on: true },

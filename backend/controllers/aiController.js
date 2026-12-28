@@ -1,4 +1,6 @@
 const path = require('path');
+const jwt = require('jsonwebtoken');
+const jwtSecret = require('../config/jwtSecret');
 const { execFile } = require('child_process');
 
 // @desc    Process chat query via CrewAI Orchestrator
@@ -26,6 +28,8 @@ const processAIChat = async (req, res) => {
 
   // Load crewAI env variables and merge with process.env
   let childEnv = { ...process.env };
+  // The agent reads our own API: give it a short-lived token of the person asking
+  const agentToken = jwt.sign({ id: req.user._id }, jwtSecret(), { expiresIn: '5m' });
   try {
     const fs = require('fs');
     const dotenv = require('dotenv');
@@ -37,6 +41,8 @@ const processAIChat = async (req, res) => {
   } catch (err) {
     console.error(`[AI Gateway Warning] Failed to load CrewAI env file: ${err.message}`);
   }
+
+  childEnv.MYCLAIM_API_TOKEN = agentToken;
 
   console.log(`[AI Gateway] Forwarding query to CrewAI: "${message}"`);
 

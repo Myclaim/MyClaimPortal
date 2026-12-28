@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { API_URL, SERVER_URL } from '../../../services/serverUrl';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -19,6 +20,7 @@ import AddFamilyMemberModal from '../../../components/forms/AddFamilyMemberModal
 import useAuth from '../../../hooks/useAuth';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import { defaultStages } from '../../../utils/claimDefaults';
 import '../../super-admin/Overview.css';
 
 const CL = {
@@ -429,7 +431,7 @@ const ClaimCard = ({ claim, animDelay = 0, onViewDetails }) => {
       {needsDocs && (
         <div className="warn-banner">
           <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-          2 documents required — PAN Card &amp; Bank Cheque
+          Documents required. Please check your Documents page
         </div>
       )}
 
@@ -589,35 +591,12 @@ const ClaimDetailView = ({ claim, onBack }) => {
     done: stage.status === 'completed',
     active: stage.status === 'in-progress' || (stage.subProgress > 0 && stage.subProgress < 100),
     subProgress: stage.subProgress || 0
-  })) : [
-    { label: 'Documents Collected', date: 'Mar 2, 2026', done: true },
-    { label: 'Verification', date: 'Mar 5, 2026', done: true },
-    { label: 'Application Filed', date: 'Mar 8, 2026', done: true },
-    { label: 'Authority Review', date: 'In Progress — Submitted to IEPF Authority', done: false, active: true },
-    { label: 'Claim Approved', date: '', done: false },
-    { label: 'Shares Credited', date: '', done: false },
-  ];
+  })) : defaultStages().map(stage => ({ label: stage.name, date: '', done: false, active: false, subProgress: 0 }));
 
   const adminUpdates = claim.comments && claim.comments.length > 0 ? claim.comments.slice().reverse().map(c => {
     const dateStr = new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     return { icon: '🔵', text: c.text, by: `Admin · ${dateStr}` };
-  }) : [
-    { icon: '🔵', text: 'Documents verified successfully by admin team', by: 'Admin · Mar 3, 9:15 PM' },
-    { icon: '🔵', text: 'IEPF-5 form submitted to authority portal', by: 'System · Mar 10, 11:00 AM' },
-    { icon: '🟢', text: 'Application acknowledged by IEPF Authority', by: 'Admin · Mar 12, 8:40 PM' },
-  ];
-
-  const holders = [
-    { name: 'Rajesh Patel', role: '1st Holder', status: 'Deceased', statusColor: '#EF4444' },
-    { name: 'Meena Patel', role: '2nd Holder', status: 'Alive', statusColor: '#10B981' },
-    { name: 'Ramesh Patel', role: '3rd Holder', status: 'Alive', statusColor: '#10B981' },
-  ];
-
-  const actions = [
-    { icon: '📈', label: 'Bonus 1:1', year: '2018' },
-    { icon: '✂️', label: 'Split ₹10→₹2', year: '2015' },
-    { icon: '💰', label: 'Dividend ₹3.50/share', year: '2022' },
-  ];
+  }) : [];
 
   return (
     <div className="detail-wrap" style={{ position: 'relative' }}>
@@ -755,6 +734,9 @@ const ClaimDetailView = ({ claim, onBack }) => {
           <div className="detail-section" style={{ '--sec-delay': '0.2s' }}>
             <div style={{ fontWeight: 800, fontSize: 15, color: CL.text, marginBottom: 16 }}>Admin Updates</div>
             <div>
+              {adminUpdates.length === 0 && (
+                <div style={{ fontSize: 12, color: CL.textMuted }}>No updates yet. Our team's messages about this claim will appear here.</div>
+              )}
               {adminUpdates.map((u, i) => (
                 <div key={i} className="update-row" style={{ '--upd-delay': `${0.22 + i * 0.06}s` }}>
                   <div style={{
@@ -762,7 +744,7 @@ const ClaimDetailView = ({ claim, onBack }) => {
                     background: 'rgba(129,140,248,0.12)', border: '1px solid rgba(129,140,248,0.2)',
                     display: 'grid', placeItems: 'center', fontSize: 14
                   }}>
-                    {i === 2 ? '✅' : '🔵'}
+                    🔵
                   </div>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: CL.text, lineHeight: 1.4 }}>{u.text}</div>
@@ -774,50 +756,12 @@ const ClaimDetailView = ({ claim, onBack }) => {
           </div>
 
           {/* Holders */}
-          <div className="detail-section" style={{ '--sec-delay': '0.28s' }}>
-            <div style={{ fontWeight: 800, fontSize: 15, color: CL.text, marginBottom: 14 }}>Holders</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {holders.map((h, i) => (
-                <div key={i} className="holder-row" style={{ '--holder-delay': `${0.3 + i * 0.07}s` }}>
-                  <div style={{
-                    width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-                    background: 'rgba(129,140,248,0.12)', border: '1px solid rgba(129,140,248,0.2)',
-                    display: 'grid', placeItems: 'center',
-                    fontWeight: 900, fontSize: 11, color: '#818CF8'
-                  }}>{i + 1}</div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: CL.text }}>{h.name}</div>
-                    <div style={{ fontSize: 10, color: CL.textMuted, fontWeight: 600, marginTop: 1 }}>{h.role}</div>
-                  </div>
-                  <span style={{
-                    fontSize: 10, fontWeight: 800, color: h.statusColor,
-                    background: `${h.statusColor}15`, border: `1px solid ${h.statusColor}30`,
-                    padding: '3px 10px', borderRadius: 999
-                  }}>{h.status}</span>
-                </div>
-              ))}
+          {claim.holders && (
+            <div className="detail-section" style={{ '--sec-delay': '0.28s' }}>
+              <div style={{ fontWeight: 800, fontSize: 15, color: CL.text, marginBottom: 14 }}>Holders</div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: CL.text }}>{claim.holders}</div>
             </div>
-          </div>
-
-          {/* Corporate Actions */}
-          <div className="detail-section" style={{ '--sec-delay': '0.36s' }}>
-            <div style={{ fontWeight: 800, fontSize: 15, color: CL.text, marginBottom: 14 }}>Corporate Actions</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {actions.map((a, i) => (
-                <div key={i} className="action-row" style={{ '--action-delay': `${0.38 + i * 0.07}s` }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{
-                      width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-                      background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.2)',
-                      display: 'grid', placeItems: 'center', fontSize: 14
-                    }}>{a.icon}</div>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: CL.text }}>{a.label}</span>
-                  </div>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: CL.textMuted }}>{a.year}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
 
         </div>
       </div>
@@ -836,6 +780,20 @@ const useTabIndicator = (tabs, activeTab) => {
   return { refs, indicator };
 };
 
+/* "₹1.88L", "₹90K", "₹1,50,000", "2 Cr" → rupees; unknown → 0 */
+const parseRupees = (text) => {
+  const m = String(text || '').replace(/,/g, '').match(/([\d.]+)\s*(cr|l|k)?/i);
+  if (!m) return 0;
+  return (parseFloat(m[1]) || 0) * ({ cr: 1e7, l: 1e5, k: 1e3 }[(m[2] || '').toLowerCase()] || 1);
+};
+const formatRupees = (n) => {
+  if (!n) return '—';
+  const short = (v) => String(+v.toFixed(2));
+  if (n >= 1e7) return `₹${short(n / 1e7)}Cr`;
+  if (n >= 1e5) return `₹${short(n / 1e5)}L`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+};
+
 const MyClaimsView = ({ claims, navigate }) => {
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [activeTab, setActiveTab] = useState('All Companies');
@@ -850,6 +808,7 @@ const MyClaimsView = ({ claims, navigate }) => {
 
   const totalCompanies = new Set(claims.map(c => c.name)).size;
   const totalShares = claims.reduce((s, c) => s + (Number(c.shares) || 0), 0);
+  const recoveryValue = formatRupees(claims.reduce((sum, c) => sum + parseRupees(c.estValue), 0));
   const completedDocs = claims.filter(c => c.status?.toLowerCase().includes('completed') || c.status?.toLowerCase() === 'closed').length;
 
   const filtered = claims.filter(c => {
@@ -886,7 +845,7 @@ const MyClaimsView = ({ claims, navigate }) => {
       <div style={{ display: 'flex', gap: 14, marginBottom: 30, flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
         <StatChip label="Total Companies" value={totalCompanies}   color="#3B82F6" barColor="#3B82F6" icon={FileText}     delay={0}   />
         <StatChip label="Total Shares"    value={totalShares}      color="#818CF8"  barColor="#818CF8"              icon={TrendingUp}   delay={90}  />
-        <StatChip label="Recovery Value"  value="₹3.45L"           color="#10B981"  barColor="#10B981"              icon={CheckCircle2} delay={180} />
+        <StatChip label="Recovery Value"  value={recoveryValue}    color="#10B981"  barColor="#10B981"              icon={CheckCircle2} delay={180} />
         <StatChip label="Completed"       value={completedDocs}    color="#10B981"  barColor="#10B981"              icon={CheckCircle2} delay={270} />
       </div>
 
@@ -919,16 +878,6 @@ const MyClaimsView = ({ claims, navigate }) => {
                     background: '#10B981', marginLeft: 6, verticalAlign: 'middle',
                     boxShadow: '0 0 8px #10B981', animation: 'pulseDot 1.5s ease infinite'
                   }} />
-                )}
-                {tab === 'Pending' && pendingDocs > 0 && (
-                  <span style={{
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                    width: 18, height: 18, borderRadius: '50%',
-                    background: 'linear-gradient(135deg,#EF4444,#DC2626)',
-                    color: 'var(--dashboard-text)', fontSize: 9, fontWeight: 900, marginLeft: 6,
-                    boxShadow: '0 2px 8px rgba(239,68,68,0.5)',
-                    animation: 'pulseDot 2s ease infinite'
-                  }}>{pendingDocs}</span>
                 )}
               </button>
             );
@@ -1212,7 +1161,7 @@ const ClientFamilyTreeView = ({ familyMembers, client, onAddClick }) => {
 
 const ClientDocumentsHub = ({ documents, clientProfile, user, onRefresh }) => {
   const { theme } = useTheme();
-  const BASE_URL = import.meta.env.DEV ? 'http://localhost:5005' : 'https://myclaimportal.onrender.com';
+  const BASE_URL = SERVER_URL;
   const [activeSubTab, setActiveSubTab] = useState('Client Documents');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -1576,7 +1525,7 @@ const ClientNotificationsView = ({ notifications, onRefresh, user }) => {
 
   const markAsRead = async (id) => {
     try {
-      await axios.patch(`https://myclaimportal.onrender.com/api/notifications/${id}/read`, {}, {
+      await axios.patch(`${API_URL}/notifications/${id}/read`, {}, {
         headers: { Authorization: `Bearer ${user.token}` }
       });
       onRefresh();
@@ -1587,7 +1536,7 @@ const ClientNotificationsView = ({ notifications, onRefresh, user }) => {
 
   const markAllAsRead = async () => {
     try {
-      await axios.patch('https://myclaimportal.onrender.com/api/notifications/read-all', {}, {
+      await axios.patch(`${API_URL}/notifications/read-all`, {}, {
         headers: { Authorization: `Bearer ${user.token}` }
       });
       onRefresh();
@@ -1759,7 +1708,12 @@ const ClientNotificationsView = ({ notifications, onRefresh, user }) => {
   );
 };
 
-const DashboardView = ({ overview, claims, navigate }) => {
+const DashboardView = ({ overview, claims, documents = [], navigate }) => {
+  const waiting = documents.filter(d => d.verification_status !== 'verified').length;
+  const pendingActions = [
+    documents.length === 0 && { title: 'Upload Documents', subtitle: 'No documents uploaded yet', button: 'Upload' },
+    waiting > 0 && { title: 'Document Check', subtitle: `${waiting} document${waiting > 1 ? 's' : ''} not verified yet`, button: 'View' },
+  ].filter(Boolean);
   const inProgress = claims.filter(c => !c.status?.toLowerCase().includes('active')).length;
 
   return (
@@ -1770,7 +1724,7 @@ const DashboardView = ({ overview, claims, navigate }) => {
           { label: 'Total Claims', value: overview.totalClaims || claims.length, color: CL.text, icon: FileText },
           { label: 'In Progress', value: overview.inProgress || inProgress, color: '#F59E0B', icon: TrendingUp },
           { label: 'Completed', value: overview.completed || claims.filter(c => c.status?.toLowerCase() === 'completed').length, color: '#10B981', icon: CheckCircle2 },
-          { label: 'Need Action', value: overview.needAction || 2, color: '#EF4444', icon: AlertTriangle },
+          { label: 'Need Action', value: overview.needAction || 0, color: '#EF4444', icon: AlertTriangle },
         ].map(s => (
           <div key={s.label} style={{
             flex: '1 1 140px',
@@ -1841,11 +1795,12 @@ const DashboardView = ({ overview, claims, navigate }) => {
             <h2 style={{ fontSize: 15, fontWeight: 800, color: CL.text, margin: 0 }}>Pending Actions</h2>
           </div>
           <div style={{ background: 'rgba(16,185,129,0.12)', color: CL.accent, fontWeight: 800, padding: '4px 10px', borderRadius: 999, fontSize: 10 }}>
-            2 Actions
+            {pendingActions.length} {pendingActions.length === 1 ? 'Action' : 'Actions'}
           </div>
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
-          {[{ title: 'Upload Documents', subtitle: '2 documents pending' }, { title: 'Verify Identity', subtitle: 'Pending verification' }].map(item => (
+          {pendingActions.length === 0 && <div style={{ fontSize: 12, color: CL.textMuted }}>Nothing pending from your side.</div>}
+          {pendingActions.map(item => (
             <div key={item.title} style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
               padding: '12px 16px', borderRadius: 12,
@@ -1864,7 +1819,7 @@ const DashboardView = ({ overview, claims, navigate }) => {
                 onClick={() => navigate('/client?tab=documents')}
                 style={{ background: CL.accent, border: 'none', color: CL.bg, padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 11, cursor: 'pointer' }}
               >
-                Upload
+                {item.button}
               </button>
             </div>
           ))}
@@ -1933,8 +1888,8 @@ const DashboardView = ({ overview, claims, navigate }) => {
 /* ── MY PROFILE VIEW COMPONENT ── */
 const MyProfileView = ({ user, clientProfile }) => {
   const name = clientProfile?.name || user?.name || 'Client User';
-  const email = clientProfile?.email || user?.email || 'client@myclaim.com';
-  const mobile = clientProfile?.kyc_data?.mobile || clientProfile?.mobile || clientProfile?.phone || user?.phone || '+91 9924261499';
+  const email = clientProfile?.email || user?.email || '—';
+  const mobile = clientProfile?.kyc_data?.mobile || clientProfile?.mobile || clientProfile?.phone || user?.phone || '—';
 
   return (
     <div style={{
@@ -2206,13 +2161,9 @@ const ClientDashboard = ({ user: propUser }) => {
     checkReferPrompt();
   }, [user, loading]);
 
-  const overview = dashboard?.overview || { totalClaims: 3, inProgress: 2, completed: 1, needAction: 2 };
+  const overview = dashboard?.overview || { totalClaims: 0, inProgress: 0, completed: 0, needAction: 0 };
 
-  const claims = (dashboard?.claims || [
-    { name: 'TATA STEEL', status: 'Active', progress: 80, folio: 'TWD004589', shares: 120, isin: 'INE081A01020', estValue: '₹1.88L' },
-    { name: 'L&T LIMITED', status: 'In Progress', progress: 60, folio: 'LT098765', shares: 50, isin: 'INE018A01030', estValue: '₹90K' },
-    { name: 'WIPRO LTD', status: 'Docs Pending', progress: 45, folio: 'WP234112', shares: 410, isin: 'INE075A01022', estValue: '₹1.87L' },
-  ]);
+  const claims = dashboard?.claims || [];
 
   if (loading) return (
     <div style={{ minHeight: 420, display: 'flex', alignItems: 'center', justifyContent: 'center', color: CL.textMuted, background: CL.bg }}>
@@ -2615,7 +2566,7 @@ const ClientDashboard = ({ user: propUser }) => {
           </div>
         </div>
       ) : (
-        <DashboardView overview={overview} claims={claims} navigate={navigate} />
+        <DashboardView overview={overview} claims={claims} documents={documents} navigate={navigate} />
       )}
 
       {/* 👨‍👩‍👧 ADD FAMILY MEMBER MODAL */}

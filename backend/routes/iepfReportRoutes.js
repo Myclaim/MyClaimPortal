@@ -1,14 +1,20 @@
+const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const { protect, admin } = require('../middleware/authMiddleware');
 const IepfReportRequest = require('../models/IepfReportRequest');
 const Notification = require('../models/Notification');
-const User = require('../models/User');
+const { resolveHierarchyRecipients } = require('../utils/activityHelper');
 
 const { sendOtpEmail } = require('../utils/emailService');
 
-// In-memory OTP store: target -> { otp, expiresAt }
+// In-memory OTP store: target -> { otp, expiresAt, sentAt, tries }
 const otpStore = new Map();
+const RESEND_AFTER_MS = 30 * 1000;
+const MAX_TRIES = 5;
+setInterval(() => {
+  for (const [key, record] of otpStore) if (Date.now() > record.expiresAt) otpStore.delete(key);
+}, 10 * 60 * 1000).unref();
 
 // POST /api/iepf-reports/send-otp — send OTP via nodemailer (email) or SMS
 router.post('/send-otp', async (req, res) => {
@@ -18,10 +24,15 @@ router.post('/send-otp', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Recipient is required.' });
     }
 
+    const key = String(target).toLowerCase().trim();
+    if (Date.now() - (otpStore.get(key)?.sentAt || 0) < RESEND_AFTER_MS) {
+      return res.status(429).json({ success: false, message: 'Please wait 30 seconds before asking for another OTP.' });
+    }
+
     // Generate secure 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-    otpStore.set(target.toLowerCase().trim(), { otp, expiresAt });
+    otpStore.set(key, { otp, expiresAt, sentAt: Date.now(), tries: 0 });
 
     if (type === 'email') {
       // Send real email via nodemailer
@@ -48,7 +59,7 @@ router.post('/verify-otp', async (req, res) => {
     if (!target || !otp) {
       return res.status(400).json({ success: false, message: 'Target and OTP are required.' });
     }
-    const key = target.toLowerCase().trim();
+    const key = String(target).toLowerCase().trim();
     const record = otpStore.get(key);
 
     if (!record) {
@@ -60,7 +71,9 @@ router.post('/verify-otp', async (req, res) => {
       return res.status(400).json({ success: false, message: 'OTP has expired.' });
     }
 
-    if (record.otp !== otp) {
+    if (record.otp !== String(otp)) {
+      record.tries += 1;
+      if (record.tries >= MAX_TRIES) otpStore.delete(key);
       return res.status(400).json({ success: false, message: 'Invalid OTP. Please check the code.' });
     }
 
@@ -97,7 +110,7 @@ router.post('/', async (req, res) => {
       try {
         const token = req.headers.authorization.split(' ')[1];
         const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret123');
+        const decoded = jwt.verify(token, require('../config/jwtSecret')());
         userId = decoded.id || null;
       } catch (_) {}
     }
@@ -116,10 +129,11 @@ router.post('/', async (req, res) => {
     });
 
     // Notify admins
-    const admins = await User.find({ role: { $in: ['admin', 'superadmin'] } });
-    const notificationPromises = admins.map((adm) =>
+    const adminIds = await resolveHierarchyRecipients(null);
+    const notificationPromises = adminIds.map((id) =>
       Notification.create({
-        userId: adm._id,
+        user: id,
+        userId: id,
         title: '📑 New Free IEPF Report Request',
         message: `${fullName} (PAN: ${panNumber.toUpperCase()}) requested an IEPF recovery report. Email: ${email} | Phone: ${mobile}${companyName ? ` | Company: ${companyName}` : ''}`,
         type: 'iepf_request',

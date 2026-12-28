@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
+import { connectSocket } from '../../hooks/useSocket';
 import { Search, Filter, Plus, Clock, AlertCircle, MoreVertical, LayoutGrid, List, X, RotateCcw } from 'lucide-react';
 import api from '../../services/api';
-import { io } from 'socket.io-client';
 
 const TaskBoard = () => {
   const [tasks, setTasks] = useState([]);
@@ -104,8 +104,7 @@ const TaskBoard = () => {
 
   useEffect(() => {
     fetchTasks();
-    const socketUrl = import.meta.env.VITE_API_URL || 'https://myclaimportal.onrender.com';
-    const socket = io(socketUrl);
+    const socket = connectSocket();
     
     socket.on('ticket_created', (newTicket) => {
       setTasks(prev => [newTicket, ...prev]);

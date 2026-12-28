@@ -4,6 +4,7 @@ import {
   AlertTriangle, Flag, Calendar, Upload, MessageSquare, Send,
   Paperclip, FileText, ListFilter, Ticket,
 } from 'lucide-react';
+import { SERVER_URL } from '../../../services/serverUrl';
 import api from '../../../services/api';
 
 // ============================================================
@@ -437,7 +438,7 @@ const EmployeeTickets = () => {
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, display: 'flex', justifyContent: 'space-between' }}>
                         <span>{doc.uploaded_by?.name || 'You'} &bull; {fmt(doc.createdAt)} &bull; {doc.file_type?.toUpperCase()}</span>
-                        <a href={`https://myclaimportal.onrender.com${doc.file_url}`} download target="_blank" rel="noreferrer" style={{ color: 'var(--accent-green)', textDecoration: 'none', fontWeight: 700 }}>Download</a>
+                        <a href={`${SERVER_URL}${doc.file_url}`} download target="_blank" rel="noreferrer" style={{ color: 'var(--accent-green)', textDecoration: 'none', fontWeight: 700 }}>Download</a>
                       </div>
                     </div>
                   ))

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useParams, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import Layout from './components/layout/Layout';
@@ -68,6 +68,7 @@ const WebsiteMedia = lazy(() => import('./pages/super-admin/WebsiteMedia'));
 const WebsiteEnquiries = lazy(() => import('./pages/super-admin/WebsiteEnquiries'));
 const BecomeAssociatePage = lazy(() => import('./pages/landing/BecomeAssociatePage'));
 import ChatBot from './components/landing/ChatBot';
+import ErrorBoundary from './components/layout/ErrorBoundary';
 import LoginModal from './components/landing/LoginModal';
 
 // Old service detail links (/services/iepf-claims ...) now open the matching part of the new Services page.
@@ -86,6 +87,23 @@ function ServiceRedirect() {
   return <Navigate to={SERVICE_ANCHORS[slug] || '/services'} replace />;
 }
 
+function PageErrors({ children }) {
+  const { pathname, search } = useLocation();
+  return <ErrorBoundary resetKey={pathname + search}>{children}</ErrorBoundary>;
+}
+
+function NotFound() {
+  return (
+    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
+      <div>
+        <h1 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 8px' }}>Page not found</h1>
+        <p style={{ margin: '0 0 20px', opacity: 0.75 }}>The link may be old or mistyped.</p>
+        <Link to="/" style={{ display: 'inline-block', background: '#16A34A', color: '#fff', borderRadius: 10, padding: '12px 22px', fontWeight: 700, textDecoration: 'none' }}>Go to the home page</Link>
+      </div>
+    </main>
+  );
+}
+
 function PageLoader() {
   return (
     <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }} aria-busy="true" aria-label="Loading">
@@ -102,6 +120,7 @@ function App() {
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <ThemeProvider>
         <AuthProvider>
+        <PageErrors>
         <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* ── Public Landing Pages (Updated UI) ────────── */}
@@ -137,8 +156,8 @@ function App() {
             <Route path="home" element={<Dashboard />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="client" element={<ProtectedRoute><ClientDashboard /></ProtectedRoute>} />
-            <Route path="claims" element={<Claims />} />
-            <Route path="claims/:id" element={<ClaimDetail />} />
+            <Route path="claims" element={<ProtectedRoute adminOnly={true}><Claims /></ProtectedRoute>} />
+            <Route path="claims/:id" element={<ProtectedRoute adminOnly={true}><ClaimDetail /></ProtectedRoute>} />
 
             {/* ── Super Admin only ──────────────────────────────────────── */}
             <Route path="leads" element={<ProtectedRoute superAdminOnly={true}><Leads /></ProtectedRoute>} />
@@ -191,7 +210,7 @@ function App() {
             <Route path="store/claim" element={<ProtectedRoute adminOnly={true}><ClaimStore /></ProtectedRoute>} />
             <Route path="store/service" element={<ProtectedRoute adminOnly={true}><ServiceStore /></ProtectedRoute>} />
             <Route path="store/pre-ipo" element={<ProtectedRoute adminOnly={true}><PreIpoStore /></ProtectedRoute>} />
-            <Route path="store/wealth" element={<WealthManagementStore />} />
+            <Route path="store/wealth" element={<ProtectedRoute adminOnly={true}><WealthManagementStore /></ProtectedRoute>} />
             <Route path="operations" element={<ProtectedRoute adminOnly={true}><OperationsHub /></ProtectedRoute>} />
             <Route path="operations/kyc" element={<ProtectedRoute adminOnly={true}><KYCHub /></ProtectedRoute>} />
             <Route path="operations/documents" element={<ProtectedRoute adminOnly={true}><AdminDocumentVerification /></ProtectedRoute>} />
@@ -203,8 +222,10 @@ function App() {
 
 
           </Route>
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
+        </PageErrors>
         <ChatBot />
         <LoginModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
       </AuthProvider>

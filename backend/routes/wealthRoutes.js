@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { protect, adminOrSuperPartner } = require('../middleware/authMiddleware');
 const {
   getWealthOverview,
   getMutualFunds,
@@ -10,6 +11,9 @@ const {
   createProposal,
   updateProposalStatus
 } = require('../controllers/wealthController');
+
+// Holds client names, PAN and holdings: admins and partners only
+router.use(protect, adminOrSuperPartner);
 
 // Define Wealth API Endpoints
 router.get('/overview', getWealthOverview);

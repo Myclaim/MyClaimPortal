@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
+const attachPeople = require('../utils/attachPeople');
 const { protect, admin } = require('../middleware/authMiddleware');
 const ClientRequest = require('../models/ClientRequest');
 const Notification = require('../models/Notification');
-const User = require('../models/User');
+const { resolveHierarchyRecipients } = require('../utils/activityHelper');
 const { sendClientRequestAckEmail } = require('../utils/emailService');
 
 // POST /api/client-requests — submit a new client inquiry / registration request
@@ -21,7 +22,7 @@ router.post('/', async (req, res) => {
       try {
         const token = req.headers.authorization.split(' ')[1];
         const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret123');
+        const decoded = jwt.verify(token, require('../config/jwtSecret')());
         userId = decoded.id || null;
       } catch (_) {
         // Continue as guest
@@ -44,10 +45,11 @@ router.post('/', async (req, res) => {
 
     // Notify superadmins/admins
     try {
-      const admins = await User.find({ role: { $in: ['admin', 'superadmin'] } });
-      const notificationPromises = admins.map((adm) =>
+      const adminIds = await resolveHierarchyRecipients(null);
+      const notificationPromises = adminIds.map((id) =>
         Notification.create({
-          userId: adm._id,
+          user: id,
+        userId: id,
           title: '📋 New Client Request',
           message: `${fullName} requested help with "${service}" from ${city}, ${state}.\nEmail: ${email} | Phone: ${phone}`,
           type: 'client_request',
@@ -88,10 +90,11 @@ router.get('/', protect, admin, async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(Number(limit))
-        .populate('userId', 'name email phone avatar')
-        .populate('reviewedBy', 'name email'),
+        .lean(),
       ClientRequest.countDocuments(filter),
     ]);
+
+    await attachPeople(requests, ['userId', 'reviewedBy']);
 
     res.json({
       success: true,

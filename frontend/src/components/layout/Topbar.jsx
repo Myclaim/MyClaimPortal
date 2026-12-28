@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, Search, User, Clock, ShieldCheck, Activity as ActivityIcon, Sun, Moon } from 'lucide-react';
-import { io } from 'socket.io-client';
 import api from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../contexts/ThemeContext';
-import { SOCKET_URL } from '../../hooks/useSocket';
+import { connectSocket } from '../../hooks/useSocket';
 
 const Topbar = ({ title }) => {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -25,9 +24,7 @@ const Topbar = ({ title }) => {
 
   useEffect(() => {
     fetchLogs();
-    const socket = io(SOCKET_URL, {
-      transports: ['websocket', 'polling']
-    });
+    const socket = connectSocket();
 
     const handleRealtimeUpdate = (data) => {
       setUnreadCount(prev => prev + 1);

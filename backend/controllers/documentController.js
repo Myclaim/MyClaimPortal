@@ -8,6 +8,20 @@ const Admin = require('../models/admin/Admin');
 const Partner = require('../models/partner/Partner');
 const Client = require('../models/client/Client');
 const Employee = require('../models/employee/Employee');
+const Ticket = require('../models/Ticket');
+const attachPeople = require('../utils/attachPeople');
+const { isAdmin, same, clientIdsOf, partnerIdsOf, canAccessUser, canAccessTicket } = require('../utils/accessScope');
+
+// Own upload, a client in the network, or a ticket the user works on
+const canAccessDocument = async (user, doc) => {
+  if (isAdmin(user) || user.role === 'employee' || same(doc.uploaded_by, user)) return true;
+  if (doc.client_id) return canAccessUser(user, doc.client_id);
+  if (doc.ticket_id) {
+    const ticket = await Ticket.findById(doc.ticket_id).lean();
+    return Boolean(ticket) && canAccessTicket(user, ticket);
+  }
+  return ['legal', 'company'].includes(doc.doc_category);
+};
 
 // @desc    Upload document
 // @route   POST /api/documents/upload
@@ -29,12 +43,24 @@ const uploadDocument = async (req, res) => {
       targetClientId = req.user._id;
     }
 
+    if (linked_to === 'client' && !(await canAccessUser(req.user, targetClientId))) {
+      return res.status(403).json({ message: 'Not authorized to upload for this client' });
+    }
+    if (linked_to === 'ticket') {
+      const ticket = ticket_id && (await Ticket.findById(ticket_id).lean());
+      if (!ticket) return res.status(404).json({ message: 'Ticket not found' });
+      if (!(await canAccessTicket(req.user, ticket))) return res.status(403).json({ message: 'Not authorized for this ticket' });
+    }
+    if (linked_to === 'global' && !isAdmin(req.user)) {
+      return res.status(403).json({ message: 'Only admins can publish documents for everyone' });
+    }
+
     // Calculate file_url based on where multer actually saved it
     const fullPath = req.file.path;
     const uploadsIndex = fullPath.indexOf('uploads');
     const fileUrl = '/' + fullPath.substring(uploadsIndex).replace(/\\/g, '/');
 
-    const isAdmin = ['admin', 'super_admin'].includes(req.user.role);
+    const byAdmin = isAdmin(req.user);
 
     const targetFolder = folder || 'General';
 
@@ -66,9 +92,9 @@ const uploadDocument = async (req, res) => {
       ticket_id: linked_to === 'ticket' ? ticket_id : undefined,
       client_id: linked_to === 'client' ? targetClientId : undefined,
       uploaded_by: req.user._id,
-      verification_status: isAdmin ? 'verified' : 'pending',
-      verified_by: isAdmin ? req.user._id : undefined,
-      verifiedAt: isAdmin ? Date.now() : undefined,
+      verification_status: byAdmin ? 'verified' : 'pending',
+      verified_by: byAdmin ? req.user._id : undefined,
+      verifiedAt: byAdmin ? Date.now() : undefined,
     });
 
 
@@ -97,41 +123,31 @@ const getDocuments = async (req, res) => {
     if (client_id) query.client_id = client_id;
     if (doc_category) query.doc_category = doc_category;
 
-    // RBAC
-    if (req.user.role === 'client') {
-      query.client_id = req.user._id;
-    } else if (req.user.role === 'partner') {
-      const clients = await Client.find({ parent_id: req.user._id }, '_id');
-      const clientIds = clients.map(c => c._id);
-      clientIds.push(req.user._id); // include own docs if any
-      query.client_id = { $in: clientIds };
-    } else if (req.user.role === 'super_partner') {
-      const networkPartners = await Partner.find({ parent_id: req.user._id }, '_id').lean();
-      const networkPartnerIds = [ req.user._id, ...networkPartners.map(p => p._id) ];
-      const clients = await Client.find({ parent_id: { $in: networkPartnerIds } }, '_id');
-      const clientIds = clients.map(c => c._id);
-      clientIds.push(req.user._id);
-      query.client_id = { $in: clientIds };
+    // Clients and partners: only their own documents and those of their clients
+    if (!isAdmin(req.user) && req.user.role !== 'employee') {
+      if (ticket_id) {
+        const ticket = await Ticket.findById(ticket_id).lean();
+        if (!ticket || !(await canAccessTicket(req.user, ticket))) {
+          return res.status(403).json({ message: 'Not authorized for this ticket' });
+        }
+      } else if (req.user.role === 'client') {
+        query.client_id = req.user._id;
+      } else if (client_id) {
+        if (!(await canAccessUser(req.user, client_id))) {
+          return res.status(403).json({ message: 'Not authorized for this client' });
+        }
+      } else {
+        query.client_id = { $in: [...(await clientIdsOf(req.user)), ...(await partnerIdsOf(req.user))] };
+      }
     }
-    // Admin/Super Admin see all (query remains as is or filtered by client_id/ticket_id if provided)
 
     const documents = await Document.find(query)
-      .populate('client_id', 'name email')
       .populate('ticket_id')
       .sort({ createdAt: -1 })
       .lean();
 
-    // Manually populate uploaded_by because users are split across multiple collections
-    for (let doc of documents) {
-      if (doc.uploaded_by) {
-        let uploader = await User.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Client.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Admin.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Partner.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Employee.findById(doc.uploaded_by).select('name role').lean();
-        doc.uploaded_by = uploader || null;
-      }
-    }
+    // client_id and uploaded_by can be in any of the account collections
+    await attachPeople(documents, ['client_id', 'uploaded_by']);
 
     res.json(documents);
   } catch (error) {
@@ -144,30 +160,17 @@ const getDocuments = async (req, res) => {
 // @access  Private
 const getDocumentById = async (req, res) => {
   try {
-    let document = await Document.findById(req.params.id)
-      .populate('client_id', 'name email')
-      .lean();
+    const document = await Document.findById(req.params.id).lean();
 
     if (!document) {
       return res.status(404).json({ message: 'Document not found' });
     }
 
-    if (document.uploaded_by) {
-      let uploader = await User.findById(document.uploaded_by).select('name role').lean();
-      if (!uploader) uploader = await Client.findById(document.uploaded_by).select('name role').lean();
-      if (!uploader) uploader = await Admin.findById(document.uploaded_by).select('name role').lean();
-      if (!uploader) uploader = await Partner.findById(document.uploaded_by).select('name role').lean();
-      if (!uploader) uploader = await Employee.findById(document.uploaded_by).select('name role').lean();
-      document.uploaded_by = uploader || null;
-    }
-
-    // RBAC
-    if (req.user.role === 'client' && document.client_id && document.client_id._id.toString() !== req.user._id.toString()) {
+    if (!(await canAccessDocument(req.user, document))) {
       return res.status(403).json({ message: 'Access denied' });
     }
-    // Partner check could be more complex here, but usually list filtering is enough.
 
-    res.json(document);
+    res.json(await attachPeople(document, ['client_id', 'uploaded_by']));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -191,7 +194,9 @@ const deleteDocument = async (req, res) => {
 
     // Delete file from storage
     const filePath = path.join(__dirname, '..', document.file_url);
-    if (fs.existsSync(filePath)) {
+    // a copied document points to the same file: keep it while another record uses it
+    const stillUsed = await Document.exists({ file_url: document.file_url, _id: { $ne: document._id } });
+    if (!stillUsed && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
 
@@ -260,6 +265,7 @@ const moveDocument = async (req, res) => {
     const { folder, folder_id } = req.body;
     const document = await Document.findById(req.params.id);
     if (!document) return res.status(404).json({ message: 'Document not found' });
+    if (!(await canAccessDocument(req.user, document))) return res.status(403).json({ message: 'Access denied' });
     
     document.folder = folder || 'General';
     if (folder_id !== undefined) document.folder_id = folder_id;
@@ -278,6 +284,7 @@ const copyDocument = async (req, res) => {
     const { folder, folder_id } = req.body;
     const document = await Document.findById(req.params.id);
     if (!document) return res.status(404).json({ message: 'Document not found' });
+    if (!(await canAccessDocument(req.user, document))) return res.status(403).json({ message: 'Access denied' });
     
     // Duplicate the document record
     const newDoc = new Document({
@@ -314,24 +321,17 @@ const getCompanyDocuments = async (req, res) => {
     if (req.user.role === 'client') {
       query.client_id = req.user._id;
     } else if (client_id) {
+      if (!(await canAccessUser(req.user, client_id))) return res.status(403).json({ message: 'Not authorized for this client' });
       query.client_id = client_id;
+    } else if (!isAdmin(req.user) && req.user.role !== 'employee') {
+      query.client_id = { $in: [...(await clientIdsOf(req.user)), ...(await partnerIdsOf(req.user))] };
     }
 
     const documents = await Document.find(query)
-      .populate('client_id', 'name email')
-      .populate('uploaded_by', 'name role')
       .sort({ createdAt: -1 })
       .lean();
 
-    // Manually populate uploaded_by across collections
-    for (let doc of documents) {
-      if (doc.uploaded_by && typeof doc.uploaded_by === 'object' && !doc.uploaded_by.name) {
-        let uploader = await User.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Admin.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Partner.findById(doc.uploaded_by).select('name role').lean();
-        doc.uploaded_by = uploader || null;
-      }
-    }
+    await attachPeople(documents, ['client_id', 'uploaded_by']);
 
     res.json(documents);
   } catch (error) {
@@ -348,15 +348,7 @@ const getLegalDocuments = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Populate uploaded_by
-    for (let doc of documents) {
-      if (doc.uploaded_by) {
-        let uploader = await User.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Admin.findById(doc.uploaded_by).select('name role').lean();
-        if (!uploader) uploader = await Partner.findById(doc.uploaded_by).select('name role').lean();
-        doc.uploaded_by = uploader || null;
-      }
-    }
+    await attachPeople(documents, ['uploaded_by']);
 
     res.json(documents);
   } catch (error) {

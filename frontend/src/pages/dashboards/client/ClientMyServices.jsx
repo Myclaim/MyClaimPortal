@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import api from '../../../services/api';
+import useAuth from '../../../hooks/useAuth';
 import { 
   Briefcase, Search, FileText, Download, Plus, Filter, 
   ChevronDown, MoreHorizontal, Eye, Clock, CheckCircle2, 
@@ -11,6 +12,7 @@ import CreateTicketModal from '../../../components/forms/CreateTicketModal';
 import { downloadCSV } from '../../../utils/exportUtils';
 
 const ClientMyServices = () => {
+  const { user } = useAuth();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');

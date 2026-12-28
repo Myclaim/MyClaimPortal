@@ -24,7 +24,7 @@ const fileFilter = (req, file, cb) => {
   if (allowed.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error('Only PDF, Word, and image files are allowed'), false);
+    cb(Object.assign(new Error('Only PDF, Word, and image files are allowed'), { status: 400 }), false);
   }
 };
 

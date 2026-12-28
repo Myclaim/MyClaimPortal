@@ -1,9 +1,9 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import useAuth from '../../hooks/useAuth';
 
 const CONTENT_EDITOR_HOME = '/super-admin/website-content';
 const CONTENT_EDITOR_PATHS = [CONTENT_EDITOR_HOME, '/super-admin/blogs', '/super-admin/media'];
-import useAuth from '../../hooks/useAuth';
 
 const ProtectedRoute = ({ children, adminOnly = false, superAdminOnly = false, partnerAllowed = false, contentEditorAllowed = false }) => {
   const { user, loading } = useAuth();
@@ -23,17 +23,20 @@ const ProtectedRoute = ({ children, adminOnly = false, superAdminOnly = false, p
     return <Navigate to={CONTENT_EDITOR_HOME} replace />;
   }
 
+  // Not allowed here: back to the person's own dashboard, not the public website
+  const portalHome = user.role === 'client' ? '/client' : '/home';
+
   // Blocks anyone who is not admin or super_admin, unless partnerAllowed is true and user is partner
   if (adminOnly && !['admin', 'super_admin'].includes(user.role)) {
-    return <Navigate to="/" />;
+    return <Navigate to={portalHome} replace />;
   }
 
   // Blocks regular admin — only super_admin can access (unless partnerAllowed)
   if (superAdminOnly && user.role !== 'super_admin') {
-    if (partnerAllowed && user.role === 'partner') {
+    if (partnerAllowed && ['partner', 'super_partner'].includes(user.role)) {
       // allow partner
     } else {
-      return <Navigate to="/" />;
+      return <Navigate to={portalHome} replace />;
     }
   }
 

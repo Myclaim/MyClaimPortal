@@ -1,4 +1,4 @@
-import requests
+from .session import session
 
 class NotificationsAPIClient:
     """
@@ -19,7 +19,7 @@ class NotificationsAPIClient:
                 "message": message,
                 "channels": channels
             }
-            response = requests.post(f"{self.base_url}/notifications", json=payload, timeout=5)
+            response = session.post(f"{self.base_url}/notifications", json=payload, timeout=5)
             if response.status_code in [200, 201]:
                 return response.json()
         except Exception as e:

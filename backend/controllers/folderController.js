@@ -1,5 +1,6 @@
 const Folder = require('../models/Folder');
 const Document = require('../models/Document');
+const { canAccessUser } = require('../utils/accessScope');
 
 // @desc    Create a new folder
 // @route   POST /api/folders
@@ -14,6 +15,8 @@ const createFolder = async (req, res) => {
     if (!name || !client_id) {
       return res.status(400).json({ message: 'Folder name and client ID are required' });
     }
+
+    if (!(await canAccessUser(req.user, client_id))) return res.status(403).json({ message: 'Not authorized for this client' });
 
     let logo_url = null;
     if (req.file) {
@@ -56,6 +59,7 @@ const getFolders = async (req, res) => {
       return res.status(400).json({ message: 'Client ID is required' });
     }
 
+    if (!(await canAccessUser(req.user, client_id))) return res.status(403).json({ message: 'Not authorized for this client' });
     const query = { client_id };
     
     if (parent_folder_id === 'all') {
@@ -87,6 +91,7 @@ const renameFolder = async (req, res) => {
 
     const folder = await Folder.findById(req.params.id);
     if (!folder) return res.status(404).json({ message: 'Folder not found' });
+    if (!(await canAccessUser(req.user, folder.client_id))) return res.status(403).json({ message: 'Not authorized for this client' });
 
     folder.name = name;
     if (tag !== undefined) folder.tag = tag;
@@ -135,6 +140,7 @@ const deleteFolder = async (req, res) => {
 
     const folder = await Folder.findById(req.params.id);
     if (!folder) return res.status(404).json({ message: 'Folder not found' });
+    if (!(await canAccessUser(req.user, folder.client_id))) return res.status(403).json({ message: 'Not authorized for this client' });
 
     await deleteFolderRecursive(folder._id);
     

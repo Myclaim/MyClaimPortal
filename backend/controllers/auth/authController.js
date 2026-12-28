@@ -6,22 +6,30 @@ const User = require('../../models/User'); // Keep for backward compat
 
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { isBlocked } = require('../../middleware/authMiddleware');
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'secret123', {
+  return jwt.sign({ id }, require('../../config/jwtSecret')(), {
     expiresIn: '30d',
   });
 };
 
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const authUser = async (req, res) => {
-  const { email, password } = req.body;
-  const loginId = email.toLowerCase();
+  try {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Please enter your ID and password' });
+  }
+  const loginId = String(email).trim().toLowerCase();
+  const safeId = escapeRegex(loginId);
 
   const emailQuery = { 
     $or: [
-      { email: { $regex: new RegExp('^' + loginId + '$', 'i') } }, 
+      { email: { $regex: new RegExp('^' + safeId + '$', 'i') } }, 
       { username: loginId },
-      { client_id_ref: { $regex: new RegExp('^' + loginId + '$', 'i') } }
+      { client_id_ref: { $regex: new RegExp('^' + safeId + '$', 'i') } }
     ] 
   };
   
@@ -33,6 +41,9 @@ const authUser = async (req, res) => {
   if (!user) user = await User.findOne(emailQuery); // Fallback to original
 
   if (user && (await bcrypt.compare(password, user.password))) {
+    if (isBlocked(user)) {
+      return res.status(403).json({ message: 'This account is inactive. Please contact the admin.' });
+    }
     const Activity = require('../../models/Activity');
     await Activity.create({
       action: `User ${user.name || email} logged in`,
@@ -46,6 +57,10 @@ const authUser = async (req, res) => {
     });
   } else {
     res.status(401).json({ message: 'Invalid credentials. Use Email or Username' });
+  }
+  } catch (error) {
+    console.error('[AUTH] Login failed:', error.message);
+    res.status(500).json({ message: 'Login is temporarily unavailable. Please try again in a minute.' });
   }
 };
 

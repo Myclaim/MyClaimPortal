@@ -1,3 +1,4 @@
+const attachPeople = require('../utils/attachPeople');
 const User = require('../models/User');
 const Lead = require('../models/Lead');
 const Claim = require('../models/Claim');
@@ -35,6 +36,9 @@ const getDashboardStats = async (req, res) => {
       const networkClientIds = networkClients.map(c => c._id);
       ticketQuery = { client: { $in: networkClientIds } };
     }
+
+    // proposals store who made them in createdBy, not sourceUserId
+    const proposalQuery = ['partner', 'super_partner'].includes(role) ? { createdBy: _id } : {};
 
     // 1. User counts by role
     const userRoles = ['super_admin', 'admin', 'employee', 'super_partner', 'partner', 'client'];
@@ -76,8 +80,8 @@ const getDashboardStats = async (req, res) => {
     const successRate = totalClaims > 0 ? Math.round((completedClaims / totalClaims) * 100) + '%' : '0%';
 
     // 4. Proposals stats
-    const totalProposals = await Proposal.countDocuments(query);
-    const activeProposals = await Proposal.countDocuments({ ...query, status: 'Active' });
+    const totalProposals = await Proposal.countDocuments(proposalQuery);
+    const activeProposals = await Proposal.countDocuments({ ...proposalQuery, status: 'Active' });
 
     // 5. Ticket stats
     const totalTickets = await Ticket.countDocuments(ticketQuery);
@@ -92,21 +96,31 @@ const getDashboardStats = async (req, res) => {
     const recentActivity = await Activity.find(activityQuery)
       .sort({ createdAt: -1 })
       .limit(5)
-      .populate('user', 'name');
+      .lean();
+    await attachPeople(recentActivity, ['user']);
+
+    // 7. Tickets opened and completed per month, for this year and the last one
+    const thisYear = new Date().getFullYear();
+    const perMonth = (field, extra) => Ticket.aggregate([
+      { $match: { ...ticketQuery, ...extra, [field]: { $gte: new Date(thisYear - 1, 0, 1) } } },
+      { $group: { _id: { y: { $year: { date: `$${field}`, timezone: 'Asia/Kolkata' } }, m: { $month: { date: `$${field}`, timezone: 'Asia/Kolkata' } } }, n: { $sum: 1 } } },
+    ]);
+    const [opened, done] = await Promise.all([perMonth('createdAt', {}), perMonth('updatedAt', { status: 'completed' })]);
+    const months = (rows, year) => Array.from({ length: 12 }, (_, i) => rows.find(r => r._id.y === year && r._id.m === i + 1)?.n || 0);
+    const monthly = {
+      thisYear: { opened: months(opened, thisYear), completed: months(done, thisYear) },
+      lastYear: { opened: months(opened, thisYear - 1), completed: months(done, thisYear - 1) },
+    };
+    const completedTickets = await Ticket.countDocuments({ ...ticketQuery, status: 'completed' });
 
     res.json({
       users: userStats,
       leads: { total: totalLeads, new: newLeads },
       claims: { total: totalClaims, pending: pendingClaims, successRate },
       proposals: { total: totalProposals, active: activeProposals },
-      tickets: { total: totalTickets, active: activeTickets },
+      tickets: { total: totalTickets, active: activeTickets, completed: completedTickets },
       activity: recentActivity,
-      revenue: (totalProposals * 1.5).toFixed(1) + 'Cr',
-      productivity: [
-        { label: 'Claim Verification', val: Math.floor(Math.random() * 40) + 60, color: '#22c55e' },
-        { label: 'Document Review', val: Math.floor(Math.random() * 40) + 50, color: '#3b82f6' },
-        { label: 'Client Communication', val: Math.floor(Math.random() * 40) + 40, color: '#f59e0b' }
-      ]
+      monthly
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -154,8 +168,10 @@ const getAdminDashboardStats = async (req, res) => {
       Document.countDocuments({ doc_category: 'primary', verification_status: { $ne: 'verified' } }), // We'll assume pending means not verified
       Employee.countDocuments(employeeFilter),
       Ticket.countDocuments({ ...ticketFilter, status: { $ne: 'completed' }, dueDate: { $lt: new Date() } }),
-      Activity.find({}).sort({ createdAt: -1 }).limit(6).populate('user', 'name') // Simplified activity fetch for admin
+      Activity.find({}).sort({ createdAt: -1 }).limit(6).lean()
     ]);
+
+    await attachPeople(activity, ['user']);
 
     res.json({
       activeTickets,
@@ -273,49 +289,18 @@ const getClientDashboardStats = async (req, res) => {
       PreIPOAllocation.find({ client: _id }).populate('preIpo', 'name code').sort({ createdAt: -1 }).lean()
     ]);
 
-    // Helper to generate deterministic-looking but realistic values from ticket _id seed
-    const seedRandom = (id, offset = 0) => {
-      const str = id.toString();
-      let hash = offset;
-      for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) - hash) + str.charCodeAt(i);
-        hash |= 0;
-      }
-      return Math.abs(hash);
-    };
-
     const claims = claimTickets.map(t => {
-      const seed = seedRandom(t._id);
-      const shareOptions = [100, 120, 150, 200, 250, 300, 400, 500, 600, 750, 1000];
-      const generatedShares = shareOptions[seed % shareOptions.length];
-      const shares = (t.shares && t.shares !== 0) ? t.shares : generatedShares;
-
-      const folio = (t.folio && t.folio !== 'N/A')
-        ? t.folio
-        : 'FL' + (10000000 + (seed % 90000000));
-
-      const isin = (t.isin && t.isin !== 'N/A')
-        ? t.isin
-        : 'INE' + (100000 + (seed % 900000)) + 'A010' + (10 + (seed % 90));
-
-      let estValue = t.estValue;
-      if (!estValue || estValue === 'N/A') {
-        const pricePerShare = 150 + (seedRandom(t._id, 7) % 850);
-        const val = shares * pricePerShare;
-        estValue = val >= 100000
-          ? '₹' + (val / 100000).toFixed(2) + 'L'
-          : '₹' + (val / 1000).toFixed(1) + 'K';
-      }
-
       return {
         _id: t._id,
         name: t.companyName || t.subject || t.service,
         status: t.status === 'in_process' ? 'In Progress' : t.status === 'active' ? 'Active' : t.status === 'completed' ? 'Completed' : t.status === 'closed' ? 'Closed' : t.status,
         progress: t.progress || 0,
-        folio,
-        shares,
-        isin,
-        estValue,
+        // only what the team entered: never invent a folio or an amount
+        folio: t.folio || 'N/A',
+        shares: t.shares || 0,
+        isin: t.isin || 'N/A',
+        estValue: t.estValue || 'N/A',
+        holders: t.holders || '',
         stages: t.stages || [],
         comments: t.comments || [],
       };

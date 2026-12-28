@@ -1,3 +1,4 @@
+const { isAdmin, partnerIdsOf } = require('../utils/accessScope');
 const WealthPortfolio = require('../models/WealthPortfolio');
 const WealthProposal = require('../models/WealthProposal');
 const MutualFund = require('../models/MutualFund');
@@ -107,33 +108,16 @@ const INITIAL_FUNDS = [
   }
 ];
 
-const INITIAL_PROPOSALS = [
-  { proposalId: 'PROP-9041', clientName: 'Dr. Ananya Roy', product: 'Wealth Creation Basket', scheme: 'Quant Small Cap Fund', investmentType: 'SIP', amount: '₹75,000/mo', tenure: '10 Years', status: 'Accepted', advisorName: 'Partner Advisor' },
-  { proposalId: 'PROP-9042', clientName: 'Rajesh Kumar Verma', product: 'Tax Saver ELSS + Term Plan', scheme: 'HDFC Mid-Cap Fund', investmentType: 'Lumpsum', amount: '₹1,50,000', tenure: '5 Years', status: 'Viewed', advisorName: 'Partner Advisor' },
-  { proposalId: 'PROP-9043', clientName: 'Sunita Mehra', product: 'Shriram FD + Hybrid Fund', scheme: 'ICICI Pru Bluechip', investmentType: 'Lumpsum', amount: '₹5,00,000', tenure: '3 Years', status: 'Shared', advisorName: 'Partner Advisor' }
-];
+// Partners see only their own records (super partners: also those of their partners)
+const ownOnly = async (req, field) =>
+  (isAdmin(req.user) ? {} : { [field]: { $in: [req.user._id, ...(await partnerIdsOf(req.user))] } });
 
-const INITIAL_CLIENTS = [
-  { clientName: 'Rajesh Kumar Verma', pan: 'ABCDE1234F', kyc: 'Verified', riskProfile: 'Aggressive', aum: 4250000, sipAmount: 35000, goalsCount: 3, phone: '+91 98765 43210', email: 'rajesh.verma@gmail.com' },
-  { clientName: 'Sunita Mehra', pan: 'BKWPS9876K', kyc: 'Verified', riskProfile: 'Moderate', aum: 2810000, sipAmount: 20000, goalsCount: 2, phone: '+91 98123 45678', email: 'sunita.mehra@yahoo.com' },
-  { clientName: 'Dr. Ananya Roy', pan: 'CLPRT5432M', kyc: 'Verified', riskProfile: 'Aggressive', aum: 8500000, sipAmount: 75000, goalsCount: 4, phone: '+91 99887 76655', email: 'ananya.roy@aiims.edu' },
-  { clientName: 'Vikramaditya Singhania', pan: 'DXPKL8765P', kyc: 'Pending Verification', riskProfile: 'Conservative', aum: 14500000, sipAmount: 120000, goalsCount: 5, phone: '+91 97654 32109', email: 'vikram.singhania@group.com' }
-];
-
-// Helper to seed data if collections empty
+// Fills the fund list the first time. Clients and proposals are never invented.
 const seedWealthDataIfEmpty = async () => {
   try {
     const mfCount = await MutualFund.countDocuments();
     if (mfCount === 0) {
       await MutualFund.insertMany(INITIAL_FUNDS);
-    }
-    const propCount = await WealthProposal.countDocuments();
-    if (propCount === 0) {
-      await WealthProposal.insertMany(INITIAL_PROPOSALS);
-    }
-    const portCount = await WealthPortfolio.countDocuments();
-    if (portCount === 0) {
-      await WealthPortfolio.insertMany(INITIAL_CLIENTS);
     }
   } catch (err) {
     console.error('Error seeding wealth data:', err.message);
@@ -148,8 +132,8 @@ exports.getWealthOverview = async (req, res) => {
     await seedWealthDataIfEmpty();
 
     const mutualFunds = await MutualFund.find().lean();
-    const proposals = await WealthProposal.find().sort({ createdAt: -1 }).lean();
-    const clientPortfolios = await WealthPortfolio.find().lean();
+    const proposals = await WealthProposal.find(await ownOnly(req, 'createdBy')).sort({ createdAt: -1 }).lean();
+    const clientPortfolios = await WealthPortfolio.find(await ownOnly(req, 'partner')).lean();
 
     // Calculate aggregated metrics from DB
     const totalAumNumber = clientPortfolios.reduce((sum, c) => sum + (c.aum || 0), 0);
@@ -161,9 +145,7 @@ exports.getWealthOverview = async (req, res) => {
       stats: {
         totalAum: `₹${(totalAumNumber / 10000000).toFixed(1)} Cr`,
         totalClients: totalClientsCount,
-        monthlySip: `₹${(totalSipNumber / 100000).toFixed(1)} Lakhs`,
-        fdValue: '₹14.5 Cr',
-        insurancePremium: '₹18.2 Lakhs'
+        monthlySip: `₹${(totalSipNumber / 100000).toFixed(1)} Lakhs`
       },
       mutualFunds,
       proposals,
@@ -193,7 +175,7 @@ exports.getMutualFunds = async (req, res) => {
 exports.getWealthClients = async (req, res) => {
   try {
     await seedWealthDataIfEmpty();
-    const clients = await WealthPortfolio.find().sort({ aum: -1 }).lean();
+    const clients = await WealthPortfolio.find(await ownOnly(req, 'partner')).sort({ aum: -1 }).lean();
     res.json({ success: true, clients });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -206,7 +188,7 @@ exports.getWealthClients = async (req, res) => {
 exports.getProposals = async (req, res) => {
   try {
     await seedWealthDataIfEmpty();
-    const proposals = await WealthProposal.find().sort({ createdAt: -1 }).lean();
+    const proposals = await WealthProposal.find(await ownOnly(req, 'createdBy')).sort({ createdAt: -1 }).lean();
     res.json({ success: true, proposals });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -280,7 +262,7 @@ exports.createWealthClient = async (req, res) => {
 // @access Private/Public
 exports.deleteWealthClient = async (req, res) => {
   try {
-    const deletedClient = await WealthPortfolio.findByIdAndDelete(req.params.id);
+    const deletedClient = await WealthPortfolio.findOneAndDelete({ _id: req.params.id, ...(await ownOnly(req, 'partner')) });
     if (!deletedClient) {
       return res.status(404).json({ success: false, message: 'Client portfolio not found' });
     }
@@ -296,8 +278,8 @@ exports.deleteWealthClient = async (req, res) => {
 exports.updateProposalStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const proposal = await WealthProposal.findByIdAndUpdate(
-      req.params.id,
+    const proposal = await WealthProposal.findOneAndUpdate(
+      { _id: req.params.id, ...(await ownOnly(req, 'createdBy')) },
       { status },
       { new: true }
     );
