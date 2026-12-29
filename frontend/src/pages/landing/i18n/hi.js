@@ -13,7 +13,7 @@ export const html = {
   'Our <em>Services</em>': 'हमारी <em>सेवाएँ</em>',
   'Our Claim <em>Process</em>': 'हमारी क्लेम <em>प्रक्रिया</em>',
   'Who We <em>Collaborate</em> With?': 'हम किनके साथ <em>काम करते हैं?</em>',
-  'Stay in the <em>know</em>': 'हर जानकारी से <em>अपडेट रहें</em>',
+  '<em>Blogs</em>': '<em>ब्लॉग</em>',
   'Latest <em>guides</em>': 'नए <em>लेख</em>',
   'In the <em>media</em>': 'मीडिया <em>में</em>',
   'Follow the <em>MyClaim</em> journey': '<em>MyClaim</em> के साथ जुड़े रहें',
